@@ -1,5 +1,7 @@
 # Implementation roadmap
 
+> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+
 Phase 0 asks for design review only. Each subsequent phase depends on approval and the preceding gates. Numbers refer to [acceptance scenarios](./TEST-PLAN.md). Use component fixtures for early gates, then repeat end-to-end when dependencies land. Physical checks are planned. Carry standalone regression and disclosure review through every phase.
 
 | Phase and prerequisites | Scope and implementation | Automated exit criteria | Physical gate | Rollback and security |

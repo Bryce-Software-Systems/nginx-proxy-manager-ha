@@ -1,5 +1,7 @@
 # Acceptance plan
 
+> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+
 **Planned only.** No HA scenario, physical hardware or production deployment is certified by this document. Each row requires an automated isolated run and the corresponding staging exercise on three real nodes. Use synthetic data and disposable accounts. Never inject faults into production.
 
 Run PostgreSQL 15 direct and transaction-pooled variants with a controllable CA, DNS fixture, deterministic clients and per-node probes. Repeat on physical Swarm with Patroni, HAProxy, PgBouncer and the actual ingress adapter. Use a staging CA and delegated test zone there. Capture monotonic client times, request IDs, revisions, TLS fingerprints, upstream responses, database timeline, lease transitions, restart counts and CA order counts. Redact artifacts. Restore baseline between faults.
@@ -34,3 +36,12 @@ Proposed gates subject to owner approval. Normal load means 100 hosts, 100 reque
 | 24 | Skip history and rotate keys while offline | Rejoin node after 24 h and snapshot GC | Full rebuild within 120 s after connectivity, current ACLs and serials before admission |
 
 Also inject corrupted ciphertext, wrong CA, expiry, disk exhaustion, failed reload after successful test, forced database history regression and CA rate limiting. Require explicit diagnostic, no unsafe promotion and no secret in captured logs. Test custom upload mismatch, revocation failure, every DNS adapter contract and optional OpenBao outage. Record blocked provider tests separately.
+
+## Phase 1 local results
+
+The following evidence applies only to the database foundation. The complete 24-scenario production plan above remains open.
+
+- All three [isolated Docker suites](./POSTGRESQL-FOUNDATION.md) exited successfully. PostgreSQL 15.20 and 17.12 with PgBouncer 1.26.2 passed 48 Node integration cases across direct, session and transaction paths. The migration termination and race checks are additional shell assertions. Intentional job failures are expected in the termination test.
+- Three separate API processes waited for a PostgreSQL 15 migration, saw a single bootstrap, returned 503 through an outage and while attached to a standby, and recovered after promotion. This was a controlled stop and Docker DNS alias change. Patroni, HAProxy, Swarm, real ingress and physical hardware remain untested.
+- Standalone migration and model smoke checks passed on SQLite, MySQL 8.4, MariaDB 11 and PostgreSQL 17. Backend discovery passed all 102 tests on Node 22 and 24. Frontend passed 60 tests. Both lints, schema validation, locale compilation and frontend build passed.
+- The local image passed all 42 cases in test/host-header-smoke.py including HTTP, HTTPS and custom locations. BuildKit mounted the cloud CA only during dependency downloads using a temporary Dockerfile. The full Cypress stack and remote CI were not run locally.

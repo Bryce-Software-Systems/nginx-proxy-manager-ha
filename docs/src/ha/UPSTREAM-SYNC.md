@@ -1,5 +1,7 @@
 # Upstream maintenance and CI proposal
 
+> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+
 ## What exists
 
 .github/workflows/stale.yml runs actions/stale on a schedule or manual dispatch. It is the only workflow observed. AGENTS.md describes Jenkins and asks contributors not to add workflows. scripts/ci/frontend-build covers lint, locale compilation, Vitest and build. scripts/ci/test-and-build runs backend lint/tests, builds Docker and runs test/host-header-smoke.py. scripts/ci/fulltest-cypress drives Compose and collects logs. These scripts assume infrastructure and can clean outputs or change ownership. No active fork Jenkins integration was verified. No workflow is added here.

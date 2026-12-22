@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+network="npm-regression-$(openssl rand -hex 6)"
+password=$(openssl rand -hex 24)
+docker network create --internal "$network" > /dev/null
+trap 'docker rm -fv "$network-client" "$network-mysql" "$network-maria" "$network-pg" >/dev/null; docker network rm "$network" >/dev/null' EXIT
+start() {
+	docker run -d --name "$network-$1" --network "$network" --network-alias "$1" "${@:2}" > /dev/null
+}
+start mysql --tmpfs /var/lib/mysql -e MYSQL_DATABASE=npm -e MYSQL_USER=npm -e MYSQL_PASSWORD="$password" -e MYSQL_RANDOM_ROOT_PASSWORD=yes mysql:8.4 &
+mysql_pid=$!
+start maria --tmpfs /var/lib/mysql -e MYSQL_DATABASE=npm -e MYSQL_USER=npm -e MYSQL_PASSWORD="$password" -e MYSQL_RANDOM_ROOT_PASSWORD=yes mariadb:11 &
+maria_pid=$!
+start pg -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=npm postgres:17 &
+pg_pid=$!
+start client -v "$PWD/backend:/src:ro" -w /app --tmpfs /data -e NODE_ENV=production node:24-bookworm sleep infinity
+wait "$mysql_pid"
+wait "$maria_pid"
+wait "$pg_pid"
+docker exec "$network-client" bash -ec 'cp -a /src/. /app; npm rebuild better-sqlite3 --nodedir=/usr/local --build-from-source'
+run() {
+	docker exec "$@" "$network-client" node --input-type=module -e '
+ import assert from "node:assert/strict";
+ import db from "./db.js";
+ import {migrateUp} from "./migrate.js";
+ import Setting from "./models/setting.js";
+ await migrateUp();
+ assert.equal(await db().schema.hasTable("npm_ha.cluster"),false);
+ await Setting.query().insert({id:"probe",name:"test",description:"test",value:"ok",meta:{ok:true}});
+ assert.equal((await Setting.query().findById("probe")).meta.ok,true);
+ await db().destroy();
+ console.log("Standalone passed",process.env.DB_MYSQL_HOST||process.env.DB_POSTGRES_HOST||"sqlite");'
+}
+run
+# Use the server's local socket for initial caching_sha2 authentication.
+# mysql2 rejects unauthenticated RSA key downloads on a cold TCP login.
+docker exec "$network-mysql" bash -ec '
+ for i in {1..120}; do
+  if mysqladmin ping -h127.0.0.1 --silent && MYSQL_PWD="$MYSQL_PASSWORD" mysql -unpm -e "select 1"; then exit 0; fi
+  sleep 1
+ done
+ exit 1'
+for host in mysql maria; do
+	docker exec -e DB_HOST="$host" -e DB_PASSWORD="$password" "$network-client" node --input-type=module -e '
+ import mysql from "mysql2/promise";
+ import {setTimeout as delay} from "node:timers/promises";
+ for(let i=0;i<120;i++){
+ try{
+ const c=await mysql.createConnection({host:process.env.DB_HOST,user:"npm",database:"npm",password:process.env.DB_PASSWORD});
+ await c.end();
+ process.exit(0);
+ }catch{await delay(1000);}
+ }
+ throw new Error("Database did not become ready");'
+	run -e DB_MYSQL_HOST="$host" -e DB_MYSQL_NAME=npm -e DB_MYSQL_USER=npm -e DB_MYSQL_PASSWORD="$password"
+done
+run -e DB_POSTGRES_HOST=pg -e DB_POSTGRES_USER=postgres -e DB_POSTGRES_NAME=npm -e DB_POSTGRES_PASSWORD="$password"

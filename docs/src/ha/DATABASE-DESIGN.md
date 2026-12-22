@@ -1,5 +1,7 @@
 # PostgreSQL foundation
 
+> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+
 ## Verified implementation
 
 backend/lib/config.js configure prefers JSON, then complete MySQL credentials (mysql2 including MariaDB), PostgreSQL (pg via DB_POSTGRES_HOST, USER and NAME with the DB_POSTGRES_ prefix, optional port and password), then better-sqlite3. Legacy sqlite3 is recognized by isSqlite. backend/db.js getInstance caches Knex per process and accepts knex-native. Models use Objection queries, graph fetches and JSON attributes. backend/knexfile.js names mysql2 for CLI use. Runtime backend/migrate.js delegates to Knex currentVersion and latest in migrations/ using table migrations.

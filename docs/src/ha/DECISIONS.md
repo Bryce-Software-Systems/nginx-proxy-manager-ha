@@ -1,5 +1,7 @@
 # Decisions awaiting review
 
+> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+
 These are proposals. No design choice authorizes implementation or deployment.
 
 | Question | Recommendation and trade-off | Owner decision or evidence needed |
