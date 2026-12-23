@@ -1,5 +1,12 @@
 #!/bin/bash
 
+# Experimental HA keeps the proxy alive while the database is unavailable.
+# Administrative readiness is checked separately via the API.
+if [ "${NPM_HA_ENABLED:-false}" = true ]; then
+	kill -0 "$(cat /run/nginx/nginx.pid)" 2>/dev/null
+	exit $?
+fi
+
 OK=$(curl --silent "http://127.0.0.1:${NPM_ADMIN_PORT:-81}/api/" | jq --raw-output '.status')
 
 if [ "$OK" == "OK" ]; then

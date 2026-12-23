@@ -3,7 +3,7 @@
 
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
-import { Model } from "objection";
+import { Model } from "./base.js";
 import db from "../db.js";
 import { convertBoolFieldsToInt, convertIntFieldsToBool } from "../lib/helpers.js";
 import now from "./now_helper.js";

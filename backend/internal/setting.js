@@ -1,3 +1,4 @@
+import { haEnabled } from "../lib/ha.js";
 import fs from "node:fs";
 import errs from "../lib/error.js";
 import settingModel from "../models/setting.js";
@@ -53,7 +54,8 @@ const internalSetting = {
 						.then(() => {
 							return row;
 						})
-						.catch((/*err*/) => {
+						.catch((err) => {
+							if (haEnabled) throw err;
 							internalNginx
 								.deleteConfig("default")
 								.then(() => {

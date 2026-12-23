@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Run from the repository root after installing backend dependencies.
+set -euo pipefail
+network="npm-ha-$(openssl rand -hex 6)"
+password=$(openssl rand -hex 24)
+containers=()
+cleanup() {
+	for container in "${containers[@]}"; do docker rm -fv "$container" > /dev/null || true; done
+	docker network rm "$network" > /dev/null
+}
+docker network create --internal "$network" > /dev/null
+trap cleanup EXIT
+start() {
+	local name="$1"
+	shift
+	containers+=("$network-$name")
+	docker run -d --network "$network" --network-alias "$name" --name "$network-$name" "$@" > /dev/null
+}
+start client -v "$PWD/backend:/app:ro" -w /app --tmpfs /data -e NODE_ENV=production -e DB_POSTGRES_PASSWORD="$password" -e DB_POSTGRES_NAME=npm -e DB_POSTGRES_USER=postgres -e NPM_HA_ENABLED=true -e DB_POSTGRES_SSL=false -e INITIAL_ADMIN_EMAIL=admin@example.invalid -e INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 24)" node:24-bookworm-slim sleep infinity
+for major in 15 17; do
+	host="pg$major"
+	start "$host" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=npm "postgres:$major" bash -ec '
+ openssl req -x509 -newkey rsa:2048 -nodes -subj "/CN=$HOSTNAME" -addext "subjectAltName=DNS:pg15,DNS:pg17" -keyout /tmp/key -out /tmp/cert 2>/dev/null
+ chown postgres /tmp/key
+ chmod 600 /tmp/key
+ exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/cert -c ssl_key_file=/tmp/key'
+	sql() { docker exec "$network-$host" psql -U postgres -d npm -v ON_ERROR_STOP=1 -Atc "$1"; }
+	run() { docker exec -e DB_POSTGRES_HOST="$host" "$network-client" node "$@"; }
+	for attempt in {1..60}; do
+		if docker exec "$network-$host" pg_isready -h 127.0.0.1 -U postgres > /dev/null; then break; fi
+		sleep 1
+	done
+	echo "Testing PostgreSQL $major"
+	sql "select version()"
+	# One clean install and one existing upstream schema.
+	if [[ $major == 17 ]]; then
+		docker exec -e NPM_HA_ENABLED=false -e DB_POSTGRES_HOST="$host" "$network-client" node --input-type=module -e 'import {migrateUp} from "./migrate.js";import db from "./db.js";await migrateUp();await db().destroy()'
+	fi
+	run integration/ha.js missing
+	# Terminate the migrator after its transaction has acquired the coordination lock.
+	sql "CREATE FUNCTION delay_ddl() RETURNS event_trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(30); END'; CREATE EVENT TRIGGER slow ON ddl_command_start WHEN TAG IN ('CREATE TABLE','CREATE SCHEMA') EXECUTE FUNCTION delay_ddl()"
+	run scripts/ha-migrate.js &
+	job=$!
+	for attempt in {1..30}; do
+		if [[ $(sql "select pg_terminate_backend(pid) from pg_locks where locktype='advisory' and classid=982401 and granted") == t ]]; then break; fi
+		sleep 1
+	done
+	if wait "$job"; then
+		echo "expected interrupted migration"
+		exit 1
+	fi
+	sql "DROP EVENT TRIGGER slow; DROP FUNCTION delay_ddl()"
+	jobs=()
+	for i in 1 2 3; do
+		run scripts/ha-migrate.js &
+		jobs+=("$!")
+	done
+	for job in "${jobs[@]}"; do wait "$job"; done
+	run scripts/ha-migrate.js
+	sql "create role runtime login password '$password'; grant usage on schema npm_ha to runtime; grant select on all tables in schema npm_ha, public to runtime; grant insert,update,delete on public.setting, public.\"user\" to runtime; grant usage on all sequences in schema public to runtime"
+	run integration/ha.js privileged
+	# Upstream models have logical relations. Exercise enforced SQL constraints separately.
+	sql "create table fixture_child (owner_id int references public.\"user\"(id));"
+	sql "do \$\$ begin insert into fixture_child values (-1); raise exception 'missing FK'; exception when foreign_key_violation then null; end \$\$;"
+	sql "update npm_ha.cluster set schema_version=2"
+	run integration/ha.js incompatible
+	sql "update npm_ha.cluster set schema_version=1"
+	docker exec "$network-$host" cat /tmp/cert | docker exec -i "$network-client" sh -c 'cat >/tmp/ca'
+	runtime() {
+		docker exec -e DB_POSTGRES_USER=runtime -e DB_POSTGRES_HOST="$endpoint" -e DB_POSTGRES_ACQUIRE_TIMEOUT_MS=1500 "${@:2}" "$network-client" node integration/ha.js "$1"
+	}
+	endpoint="$host"
+	runtime untrusted -e DB_POSTGRES_SSL=true
+	endpoint="$network-$host"
+	runtime mismatch -e DB_POSTGRES_SSL=true -e DB_POSTGRES_SSL_CA__FILE=/tmp/ca
+	endpoint="$host"
+	runtime direct -e DB_POSTGRES_SSL=true -e DB_POSTGRES_SSL_CA__FILE=/tmp/ca
+	signal() {
+		docker exec "$network-client" sh -c "for i in \$(seq 1 60); do test -f /tmp/$1 && exit 0; sleep 1; done; exit 1"
+	}
+	interrupt() {
+		docker exec "$network-client" sh -c 'rm -f /tmp/connected /tmp/interrupted /tmp/restored'
+		runtime reconnect &
+		local probe=$!
+		signal connected
+		"$@"
+		signal interrupted
+		docker exec "$network-client" touch /tmp/restored
+		wait "$probe"
+	}
+	interrupt sql "select pg_terminate_backend(pid) from pg_stat_activity where usename='runtime'"
+	interrupt docker restart "$network-$host"
+	for mode in transaction session; do
+		endpoint="$mode$major"
+		start "$endpoint" -e DB_HOST="$host" -e DB_USER=runtime -e DB_PASSWORD="$password" -e DB_NAME=npm -e AUTH_TYPE=scram-sha-256 -e POOL_MODE="$mode" edoburu/pgbouncer@sha256:60da975e9d47dd4785df5f855ee803dd54a185cc9509a6c81497b18756cabc08
+		echo "Testing PgBouncer $mode on $major"
+		runtime "$mode"
+		interrupt docker restart -t 1 "$network-$endpoint"
+	done
+done

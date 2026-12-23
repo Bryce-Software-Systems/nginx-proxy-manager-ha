@@ -1,4 +1,5 @@
 import { installPlugins } from "./lib/certbot.js";
+import { secret } from "./lib/ha.js";
 import utils from "./lib/utils.js";
 import { setup as logger } from "./logger.js";
 import authModel from "./models/auth.js";
@@ -6,10 +7,9 @@ import certificateModel from "./models/certificate.js";
 import settingModel from "./models/setting.js";
 import userModel from "./models/user.js";
 import userPermissionModel from "./models/user_permission.js";
-import fs from "node:fs/promises";
 
-export const isSetup = async () => {
-	const row = await userModel.query().select("id").where("is_deleted", 0).first();
+export const isSetup = async (trx) => {
+	const row = await userModel.query(trx).select("id").where("is_deleted", 0).first();
 	return row?.id > 0;
 };
 
@@ -18,9 +18,11 @@ export const isSetup = async () => {
  *
  * @returns {Promise}
  */
-const setupDefaultUser = async () => {
-	const initialAdminEmail = process.env.INITIAL_ADMIN_EMAIL;
-	const initialAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
+const setupDefaultUser = async (trx) => {
+	const initialAdminEmail = trx ? secret(process.env, "INITIAL_ADMIN_EMAIL") : process.env.INITIAL_ADMIN_EMAIL;
+	const initialAdminPassword = trx
+		? secret(process.env, "INITIAL_ADMIN_PASSWORD")
+		: process.env.INITIAL_ADMIN_PASSWORD;
 
 	// This will only create a new user when there are no active users in the database
 	// and the INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD environment variables are set.
@@ -31,10 +33,10 @@ const setupDefaultUser = async () => {
 		return Promise.resolve();
 	}
 
-	const userIsetup = await isSetup();
+	const userIsetup = await isSetup(trx);
 	if (!userIsetup) {
 		// Create a new user and set password
-		logger.info(`Creating a new user: ${initialAdminEmail} with password: ${initialAdminPassword}`);
+		logger.info("Creating initial administrator");
 
 		const data = {
 			is_deleted: 0,
@@ -45,16 +47,16 @@ const setupDefaultUser = async () => {
 			roles: ["admin"],
 		};
 
-		const user = await userModel.query().insertAndFetch(data);
+		const user = await userModel.query(trx).insertAndFetch(data);
 
-		await authModel.query().insert({
+		await authModel.query(trx).insert({
 			user_id: user.id,
 			type: "password",
 			secret: initialAdminPassword,
 			meta: {},
 		});
 
-		await userPermissionModel.query().insert({
+		await userPermissionModel.query(trx).insert({
 			user_id: user.id,
 			visibility: "all",
 			proxy_hosts: "manage",
@@ -73,11 +75,11 @@ const setupDefaultUser = async () => {
  *
  * @returns {Promise}
  */
-const setupDefaultSettings = async () => {
-	const row = await settingModel.query().select("id").where({ id: "default-site" }).first();
+const setupDefaultSettings = async (trx) => {
+	const row = await settingModel.query(trx).select("id").where({ id: "default-site" }).first();
 
 	if (!row?.id) {
-		await settingModel.query().insert({
+		await settingModel.query(trx).insert({
 			id: "default-site",
 			name: "Default Site",
 			description: "What to show when Nginx is hit with an unknown Host",
@@ -149,4 +151,25 @@ const setupLogrotation = () => {
 	return runLogrotate();
 };
 
-export default () => setupDefaultUser().then(setupDefaultSettings).then(setupCertbotPlugins).then(setupLogrotation);
+/**
+ * HA logs live on a small tmpfs, so rotate them by size and check often
+ */
+export const setupHaLogrotation = () => {
+	const run = () =>
+		utils.exec("logrotate /etc/logrotate-ha.conf").catch((err) => logger.warn(`Logrotate failed: ${err.message}`));
+	setInterval(run, 1000 * 60 * 5);
+	return run();
+};
+
+export default () =>
+	setupDefaultUser()
+		.then(() => setupDefaultSettings())
+		.then(setupCertbotPlugins)
+		.then(setupLogrotation);
+
+export async function bootstrap(trx) {
+	await setupDefaultUser(trx);
+	if (!(await isSetup(trx)))
+		throw new Error("Set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD on the first migration");
+	await setupDefaultSettings(trx);
+}

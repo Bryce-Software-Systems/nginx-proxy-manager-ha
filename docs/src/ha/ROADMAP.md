@@ -1,19 +1,22 @@
-# Implementation roadmap
+# HA implementation checklist
 
-Phase 0 asks for design review only. Each subsequent phase depends on approval and the preceding gates. Numbers refer to [acceptance scenarios](./TEST-PLAN.md). Use component fixtures for early gates, then repeat end-to-end when dependencies land. Physical checks are planned. Carry standalone regression and disclosure review through every phase.
+Target three Swarm nodes, PostgreSQL 15 with Patroni and a verified writer endpoint on port 6432 through HAProxy and PgBouncer. Reuse the NPM UI, models, Nginx templates and Certbot. Standalone remains the default.
 
-| Phase and prerequisites | Scope and implementation | Automated exit criteria | Physical gate | Rollback and security |
-| --- | --- | --- | --- | --- |
-| 0 · selected fork | Trace stable and develop, inventory storage, review design and unresolved decisions | Build docs, resolve links, lint, unit and schema checks, docs-only diff | None | Revert docs alone, screen for sensitive values |
-| 1 · approved baseline | Introduce disabled-by-default mode, pg 15 TLS, bounded pool, schema gate and serialized migration job | 1 and 20 on direct and pooled pg, 17 and standalone regression, one bootstrap | Rehearse writer routing and migrator interruption | Keep additive schema, revert compatible binary, separate DDL role |
-| 2 · 1 and key policy | Implement versioned secret store, manifests, encrypted import primitives and rewrap | Empty reconstruction of all artifact types, tamper rejection and backup restore | Restore with separately held keys | Retain old wrapping keys until verified, deny plaintext fallback |
-| 3 · 1–2 | Transactional versions, snapshots, polling, isolated render and graceful activation | 2–4, 11–12 and 23 meet sync with no invalid activation | Measure reloads on target hardware | Promote previous approved inputs as a new revision, constrain includes |
-| 4 · 2–3 and staging CA | Lease executor, account recovery, HTTP and DNS hooks, upload and revoke | 13–17 and custom bundle and cleanup gates | Staging CA and delegated DNS on every ingress | Pause queue, resolve uncertain orders, retain valid nonrevoked bundles only |
-| 5 · 1–4 | Shared signing ring, authorization epochs, rate limits and UI conflict handling | 4 and 18 including skew and emergency rotation | Switch clients between physical nodes | Revert compatible verifier, force reauthentication on doubt, never restore compromised keys |
-| 6 · 3–5 and ingress adapter | Global tasks, tmpfs, readiness and withdrawal controller | 1, 5–7 and 22 simulated, no early traffic | Verify host ports, power loss and real ingress withdrawal | Drain global service, restore fenced prior deployment, isolate admin network |
-| 7 · 6 and durability contract | Epoch checks, retry budgets, partition recovery and mixed-version rollout | 8–11, 17, 19, 20, 24 with measured recovery | Patroni failover, partition and extended rejoin | Halt rollout and jobs on uncertainty, revert digest while preserving schema |
-| 8 · 2–7 and source fixtures | Offline importer, reports, restore proof and delta policy | 21 for SQLite, MySQL, MariaDB and pg, fail closed on unresolved files | Timed migration and rollback rehearsal | Keep encrypted originals fenced, reconcile post-cutover writes |
-| 9 · 1–8 | Hardening, supply-chain controls, capacity and fault testing | Full matrix, sync budget, zero unapproved critical findings or secret leaks | All 24 on three nodes with signed evidence | Block release on failures, revoke test access and purge scratch |
-| 10 · 9 and owner release approval | Protected release automation, provenance, runbooks and upstream tracking | Reproduce build inputs, verify signed digest and release rollback, pass parity matrix | Staged rollout and recovery sign-off before production | Pin prior compatible digest, preserve backups, monitor advisories and rotate release credentials |
+## 1. PostgreSQL-backed application state
 
-The highest uncertainty lies in safe ACME recovery, complete file reconstruction and activation across mixed versions. Estimate implementation effort after the phase 1 compatibility spike and phase 3 render benchmarks.
+- [x] Persist encrypted signing keys, certificate files, authentication metadata, settings and custom configuration. Reconstruct task-local files from empty tmpfs.
+- [x] Keep the state key outside the database. Document backup, import and recovery.
+- [ ] Rehearse restoring the owner's backup and escrowed key on isolated hardware.
+
+## 2. Active-active operation
+
+- [x] Accept edits on each replica. Serialize changes on the writer, validate Nginx before activation, poll revisions and retain working traffic through database loss.
+- [x] Coordinate renewal and issuance with transaction locks, durable operation ownership and shared HTTP challenges.
+- [ ] Exercise real staging ACME orders, PgBouncer reconnects, Patroni fencing and a failed node.
+
+## 3. Deployment and delivery
+
+- [x] Provide the development image build, Portainer stack, Docker secrets, separate liveness and management checks, rolling updates and post-merge Nexus automation.
+- [ ] Deploy to physical Swarm, confirm ingress withdrawal and recovery, and configure the protected Nexus destination.
+
+Use targeted local checks and practical staging observations. Existing tests are available manually. No automated testing or mandatory CI gate controls implementation or merge. Owner approval is required to merge. See [operations](./POSTGRESQL-FOUNDATION.md).

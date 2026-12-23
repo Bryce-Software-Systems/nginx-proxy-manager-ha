@@ -1,5 +1,7 @@
 # Deployment and health proposal
 
+> Earlier design notes. See [current behavior](./POSTGRESQL-FOUNDATION.md) and [delivery checklist](./ROADMAP.md).
+
 Support plain Docker with a reachable PostgreSQL 15 writer and externally supplied keys. For the target use one global service task on each of three Swarm nodes. Use host-published proxy ports and node-aware routing so an ingress probe tests the actual local instance. Protect the admin listener separately. Keep stream port reservations consistent across nodes. Confirm host port availability and firewall policy before activation. No persistent application mounts, NFS, SMB or distributed storage. PostgreSQL durability is managed outside the application.
 
 Use s6 preparation to create disposable paths, then check compatible schema and key access, reconstruct, validate and start Nginx behind an admission gate. Do not expose a fallback listener to customers while bootstrapping. Verify plain Docker tmpfs and Swarm task mount behavior including the image volume declaration. Restarting from empty storage requires the database.

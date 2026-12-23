@@ -5,6 +5,8 @@ import fileUpload from "express-fileupload";
 import { isDebugMode } from "./lib/config.js";
 import cors from "./lib/express/cors.js";
 import jwt from "./lib/express/jwt.js";
+import { haEnabled } from "./lib/ha.js";
+import { challenge, management } from "./lib/ha-runtime.js";
 import { debug, express as logger } from "./logger.js";
 import mainRoutes from "./routes/main.js";
 
@@ -54,12 +56,18 @@ app.use((_, res, next) => {
 	next();
 });
 
+if (haEnabled) {
+	app.get("/.well-known/acme-challenge/:token", challenge);
+	app.use(management);
+}
 app.use(jwt());
 app.use("/", mainRoutes);
 
 // production error handler
 // no stacktraces leaked to user
 app.use((err, req, res, _) => {
+	if (haEnabled && !err.public)
+		return res.status(503).json({ error: { code: 503, message: "Operation unavailable" } });
 	const payload = {
 		error: {
 			code: err.status || 500,
@@ -71,7 +79,7 @@ app.use((err, req, res, _) => {
 		payload.error.message_i18n = err.message_i18n;
 	}
 
-	if (isDebugMode() || (req.baseUrl + req.path).includes("nginx/certificates")) {
+	if (!haEnabled && (isDebugMode() || (req.baseUrl + req.path).includes("nginx/certificates"))) {
 		payload.debug = {
 			stack: typeof err.stack !== "undefined" && err.stack ? err.stack.split("\n") : null,
 			previous: err.previous,
@@ -79,7 +87,7 @@ app.use((err, req, res, _) => {
 	}
 
 	// Not every error is worth logging - but this is good for now until it gets annoying.
-	if (typeof err.stack !== "undefined" && err.stack) {
+	if (!haEnabled && typeof err.stack !== "undefined" && err.stack) {
 		debug(logger, err.stack);
 		if (typeof err.public === "undefined" || !err.public) {
 			logger.warn(err.message);
