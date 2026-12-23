@@ -110,7 +110,9 @@ export async function initializeState(trx, identity) {
 		const selected = fields.filter((name) => columns[name]);
 		if (!selected.length) continue;
 		for (const { id, ...data } of await trx(table).select("id", ...selected)) {
-			await trx(table).where({ id }).update(protect(table, data));
+			const fields = protect(table, data);
+			if (fields.locations) fields.locations = JSON.stringify(fields.locations);
+			await trx(table).where({ id }).update(fields);
 		}
 	}
 	await trx("npm_ha.state").insert({ payload: seal("state:1", { keys: pair, files }) });

@@ -43,19 +43,49 @@ export const protectedFields = {
 	setting: ["meta"],
 	audit_log: ["meta"],
 	access_list_auth: ["password"],
-	proxy_host: ["advanced_config"],
-	redirection_host: ["advanced_config"],
-	dead_host: ["advanced_config"],
-	stream: ["advanced_config"],
+	proxy_host: ["advanced_config", "locations", "meta"],
+	redirection_host: ["advanced_config", "meta"],
+	dead_host: ["advanced_config", "meta"],
+	stream: ["advanced_config", "meta"],
 };
+
+// Quick certificate creation also hands its input metadata to the host and audit models.
+// Only the encrypted certificate record should retain reusable provider credentials.
+function scrub(value) {
+	return JSON.parse(
+		JSON.stringify(value, (name, item) =>
+			["dns_provider_credentials", "certificate_key", "password", "totp_secret", "totp_pending_secret"].includes(
+				name,
+			)
+				? undefined
+				: item,
+		),
+	);
+}
 
 export function protect(table, row, decrypt = false) {
 	for (const field of protectedFields[table] ?? []) {
-		const value = row[field];
+		let value = row[field];
 		if (value == null || value === "") continue;
 		const purpose = table + "." + field;
+		if (field === "meta" && (table.endsWith("_host") || table === "stream")) {
+			row[field] = scrub(value);
+			continue;
+		}
+		if (field === "locations") {
+			// Keep access_list_id visible to the existing JSONB membership query.
+			row[field] = value.map((location) => {
+				const directive = location.advanced_config;
+				if (!directive) return location;
+				const transform = decrypt ? open : seal;
+				return { ...location, advanced_config: transform("proxy_host.locations.advanced_config", directive) };
+			});
+			continue;
+		}
+		if (table === "audit_log" && !decrypt) value = scrub(value);
 		if (decrypt) {
 			row[field] = open(purpose, field === "meta" ? value.encrypted : value);
+			if (table === "audit_log") row[field] = scrub(row[field]);
 		} else {
 			const encrypted = seal(purpose, value);
 			row[field] = field === "meta" ? { encrypted } : encrypted;
