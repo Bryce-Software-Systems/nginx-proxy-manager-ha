@@ -151,6 +151,16 @@ const setupLogrotation = () => {
 	return runLogrotate();
 };
 
+/**
+ * HA logs live on a small tmpfs, so rotate them by size and check often
+ */
+export const setupHaLogrotation = () => {
+	const run = () =>
+		utils.exec("logrotate /etc/logrotate-ha.conf").catch((err) => logger.warn(`Logrotate failed: ${err.message}`));
+	setInterval(run, 1000 * 60 * 5);
+	return run();
+};
+
 export default () =>
 	setupDefaultUser()
 		.then(() => setupDefaultSettings())

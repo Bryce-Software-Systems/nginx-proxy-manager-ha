@@ -27,44 +27,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
-            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
-              any(.[]; .merged_at != null and .base.ref == "develop" and
-                .base.repo.full_name == $repo and .merge_commit_sha == $sha)' >/dev/null
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            python3 -c '
+          import json, sys
+          sha, repo = sys.argv[1:]
+          sys.exit(not any(p["merged_at"] and p["base"]["ref"] == "develop" and
+              p["base"]["repo"]["full_name"] == repo and p["merge_commit_sha"] == sha
+              for p in json.load(sys.stdin)))' "$GITHUB_SHA" "$GITHUB_REPOSITORY"
 
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Build the reviewed source
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          docker run --rm -v "$PWD/frontend:/app/frontend" -w /app/frontend \
-            --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
-            node:24-bookworm bash -ec 'yarn install --frozen-lockfile && yarn locale-compile && yarn build'
-          docker build --pull -f docker/Dockerfile \
-            --build-arg BUILD_COMMIT="$GITHUB_SHA" --build-arg BUILD_VERSION="sha-$GITHUB_SHA" \
-            --build-arg BUILD_DATE="$(date -u +%FT%TZ)" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t "npm-ha:sha-$GITHUB_SHA" .
-
-      - name: Publish immutable commit tag
+      - name: Build the reviewed source and publish the commit tag
         env:
-          IMAGE: ${{ vars.NEXUS_IMAGE }}
+          NEXUS_IMAGE: ${{ vars.NEXUS_IMAGE }}
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
           set -euo pipefail
-          [[ "$IMAGE" =~ ^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+$ ]]
-          registry=${IMAGE%%/*}
-          tag="$IMAGE:sha-$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           export DOCKER_CONFIG
           DOCKER_CONFIG=$(mktemp -d)
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
-          printf '%s' "$NEXUS_PASSWORD" | docker login "$registry" -u "$NEXUS_USERNAME" --password-stdin
+          printf '%s' "$NEXUS_PASSWORD" | docker login "${NEXUS_IMAGE%%/*}" -u "$NEXUS_USERNAME" --password-stdin
           unset NEXUS_PASSWORD NEXUS_USERNAME
-          docker tag "npm-ha:sha-$GITHUB_SHA" "$tag"
-          docker push "$tag"
-          docker image inspect "$tag" --format '{{json .RepoDigests}}' >> "$GITHUB_STEP_SUMMARY"
+          bash docker/ha/publish.sh --push | tail -1 >> "$GITHUB_STEP_SUMMARY"

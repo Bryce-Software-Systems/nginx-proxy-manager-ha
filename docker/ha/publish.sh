@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Build the committed HEAD and, with --push, publish it to Nexus.
+# Authenticate first with `docker login <registry>`. This script never reads credentials.
+set -euo pipefail
+: "${NEXUS_IMAGE:?Set the repository, as registry/path/name without a tag}"
+[[ $NEXUS_IMAGE =~ ^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+$ ]] || { echo "Invalid NEXUS_IMAGE" >&2; exit 2; }
+push=false
+case ${1:-} in
+  --push) push=true ;;
+  '') ;;
+  *) echo "Usage: publish.sh [--push]" >&2; exit 2 ;;
+esac
+cd "$(git rev-parse --show-toplevel)"
+sha=$(git rev-parse HEAD)
+tag=$NEXUS_IMAGE:sha-$sha
+source=$(mktemp -d)
+trap 'rm -rf -- "$source"' EXIT
+git archive HEAD | tar -x -C "$source"
+docker run --rm -v "$source/frontend:/app/frontend" -w /app/frontend \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+  node:24-bookworm bash -ec 'yarn install --frozen-lockfile && yarn locale-compile && yarn build'
+DOCKER_BUILDKIT=1 docker build --pull --platform linux/amd64 -f "$source/docker/Dockerfile" \
+  --build-arg TARGETPLATFORM=linux/amd64 --build-arg BUILD_COMMIT="$sha" \
+  --build-arg BUILD_VERSION="sha-$sha" --build-arg BUILD_DATE="$(date -u +%FT%TZ)" \
+  --label "org.opencontainers.image.revision=$sha" -t "$tag" "$source"
+if [[ $push != true ]]; then
+  echo "Built $tag. Not pushed."
+  exit 0
+fi
+if docker manifest inspect "$tag" >/dev/null 2>&1; then
+  echo "$tag already exists. Refusing to overwrite it." >&2
+  exit 1
+fi
+docker push "$tag"
+docker image inspect "$tag" --format '{{index .RepoDigests 0}}'

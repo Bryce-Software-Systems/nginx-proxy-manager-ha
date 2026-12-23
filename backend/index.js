@@ -10,7 +10,7 @@ import { SchemaError } from "./lib/ha-schema.js";
 import { global as logger } from "./logger.js";
 import { migrateUp } from "./migrate.js";
 import { getCompiledSchema } from "./schema/index.js";
-import setup from "./setup.js";
+import setup, { setupHaLogrotation } from "./setup.js";
 
 let failures = 0;
 const IP_RANGES_FETCH_ENABLED = !haEnabled && process.env.IP_RANGES_FETCH_ENABLED !== "false";
@@ -29,8 +29,10 @@ async function appStart() {
 			});
 		})
 		.then(() => {
-			if (haEnabled) reconcile(internalCertificate.processExpiringHosts);
-			else internalCertificate.initTimer();
+			if (haEnabled) {
+				setupHaLogrotation();
+				reconcile(internalCertificate.processExpiringHosts);
+			} else internalCertificate.initTimer();
 			if (IP_RANGES_FETCH_ENABLED) {
 				internalIpRanges.initTimer();
 			}
@@ -53,7 +55,7 @@ async function appStart() {
 				logger.error(
 					err instanceof SchemaError
 						? err.message
-						: "HA startup blocked. Check database, TLS, secret, file permissions and Nginx configuration.",
+						: `HA startup blocked (${err.code || err.name}). Check database, TLS, secret, file permissions and Nginx configuration.`,
 				);
 				setTimeout(appStart, retryDelay(failures++));
 				return;

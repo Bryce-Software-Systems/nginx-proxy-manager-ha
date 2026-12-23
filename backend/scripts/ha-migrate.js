@@ -10,7 +10,7 @@ try {
 	console.error(
 		err instanceof SchemaError
 			? err.message
-			: "HA migration failed. Check writer, TLS, lock contention, DDL permissions, migration history and initial admin secrets before rerunning.",
+			: `HA migration failed (${err.code || err.name}). Check writer, TLS, lock contention, DDL permissions, migration history and initial admin secrets before rerunning.`,
 	);
 	process.exitCode = 1;
 } finally {

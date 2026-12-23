@@ -169,9 +169,10 @@ const certbotFailureMessage = (stderr, dnsProvider, secrets) => {
  */
 const runCertbot = async (args, opts, dnsProvider, credentials) => {
 	try {
+		let execOpts = opts;
 		if (haEnabled) {
 			const operation = await reserveOrder();
-			opts = { ...opts, env: { ...process.env, ...opts?.env, NPM_HA_OPERATION: operation } };
+			execOpts = { ...opts, env: { ...process.env, ...opts?.env, NPM_HA_OPERATION: operation } };
 			if (args.includes("webroot") || (args[0] === "renew" && args.includes("http"))) {
 				if (args.includes("webroot")) args[args.indexOf("webroot")] = "manual";
 				else args.push("--authenticator", "manual");
@@ -179,7 +180,7 @@ const runCertbot = async (args, opts, dnsProvider, credentials) => {
 					"--manual-cleanup-hook", "node /app/scripts/ha-acme.js cleanup");
 			}
 		}
-		return await utils.execFile(certbotCommand, args, opts);
+		return await utils.execFile(certbotCommand, args, execOpts);
 	} catch (err) {
 		if (err instanceof error.CommandError) {
 			const secrets = credentialValues(credentials);

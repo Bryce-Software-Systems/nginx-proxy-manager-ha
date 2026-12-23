@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import db, { transactionScope } from "../db.js";
 import { global as logger } from "../logger.js";
+import errs from "./error.js";
 import { open, seal, unlock } from "./ha-crypto.js";
 import { capture, discard, point, stage, validate } from "./ha-files.js";
 import { checkWriter, verifySchema } from "./ha-schema.js";
@@ -118,7 +119,14 @@ export async function reserveOrder() {
 	if (!scope) throw new Error("Certificate operation outside HA transaction");
 	if (!scope.operation) {
 		const operation = randomUUID();
-		await scope.pool("npm_ha.acme").insert({ operation });
+		try {
+			await scope.pool("npm_ha.acme").insert({ operation });
+		} catch (err) {
+			if (err.code !== "23505") throw err;
+			const message = "An earlier certificate operation is unresolved. An administrator must reconcile it first.";
+			logger.warn(message);
+			throw new errs.ValidationError(message);
+		}
 		scope.operation = operation;
 	}
 	await scope.trx.raw("select 1");
@@ -181,8 +189,8 @@ export function reconcile(renew) {
 					await mutate(renew, true);
 				}
 			});
-		} catch {
-			logger.warn("HA writer or candidate unavailable. Retaining active generation.");
+		} catch (err) {
+			logger.warn(`HA writer or candidate unavailable (${err.code || err.name}). Retaining active generation.`);
 		}
 		if (!stopping) timer = setTimeout(poll, 2000);
 	}
@@ -248,6 +256,8 @@ export async function management(req, res, next) {
 export async function challenge(req, res) {
 	try {
 		const token = req.params.token;
+		// The UI reachability test may land on any replica, not only the one that started it.
+		if (token === "test-challenge") return res.type("text/plain").send("Success");
 		if (!/^[a-zA-Z0-9_-]{20,256}$/.test(token)) return res.sendStatus(404);
 		const row = await db()("npm_ha.challenge as c")
 			.join("npm_ha.acme as a", "a.operation", "c.operation")
