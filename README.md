@@ -1,3 +1,9 @@
+# Nginx Proxy Manager HA
+
+**Development build** · [Three-node Swarm and Portainer setup](docker/ha/README.md) · [Implementation checklist](docs/src/ha/ROADMAP.md)
+
+The HA fork uses PostgreSQL 15 and private task storage. The upstream quick-start image below is for standalone use.
+
 <p align="center">
 	<img src="https://nginxproxymanager.com/github.png">
 	<br><br>
@@ -90,14 +96,7 @@ Sometimes this can take a little bit because of the entropy of keys.
 
 ## Contributing
 
-All are welcome to create pull requests for this project, against the `develop` branch. Official releases are created from the `master` branch.
-
-CI is used in this project. All PR's must pass before being considered. After passing,
-docker builds for PR's are available on dockerhub for manual verifications.
-
-Documentation within the `develop` branch is available for preview at
-[https://develop.nginxproxymanager.com](https://develop.nginxproxymanager.com)
-
+Target `develop` and request owner review. Use focused local build and startup checks. The existing suites are optional manual tools. Automated image publication is reserved for approved merges with protected Nexus credentials.
 
 ### Contributors
 

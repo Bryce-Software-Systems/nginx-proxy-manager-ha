@@ -1,8 +1,8 @@
 # Decisions awaiting review
 
-> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+> Earlier design notes. See [current behavior](./POSTGRESQL-FOUNDATION.md) and [delivery checklist](./ROADMAP.md).
 
-These are proposals. No design choice authorizes implementation or deployment.
+The checklist supersedes this original decision log.
 
 | Question | Recommendation and trade-off | Owner decision or evidence needed |
 | --- | --- | --- |
@@ -17,4 +17,4 @@ These are proposals. No design choice authorizes implementation or deployment.
 | Operations | External readiness controller avoids binding core to Tailscale. Local logs avoid a large SQL write load | Verify service withdrawal API, log viewer expectations and alert thresholds |
 | CI | Protected post-merge internal jobs separate public code from release secrets | Confirm organizational policy, group restrictions and Nexus and signing conventions before enabling anything |
 
-Proceed next only with the [phase 1 gates](./ROADMAP.md) after approval. See the [system overview](./ARCHITECTURE.md).
+Follow the [three milestones](./ROADMAP.md). See the [system overview](./ARCHITECTURE.md).

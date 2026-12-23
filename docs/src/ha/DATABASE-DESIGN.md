@@ -1,6 +1,6 @@
 # PostgreSQL foundation
 
-> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+> Earlier design notes. See [current behavior](./POSTGRESQL-FOUNDATION.md) and [delivery checklist](./ROADMAP.md).
 
 ## Verified implementation
 

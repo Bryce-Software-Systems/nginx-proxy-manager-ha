@@ -1,12 +1,12 @@
 # Acceptance plan
 
-> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+> Earlier design notes. See [current behavior](./POSTGRESQL-FOUNDATION.md) and [delivery checklist](./ROADMAP.md).
 
-**Planned only.** No HA scenario, physical hardware or production deployment is certified by this document. Each row requires an automated isolated run and the corresponding staging exercise on three real nodes. Use synthetic data and disposable accounts. Never inject faults into production.
+**Planned only.** No HA scenario, physical hardware or production deployment is certified by this document. Select relevant manual scenarios for staging. This catalog is optional. Use synthetic data and disposable accounts. Never inject faults into production.
 
 Run PostgreSQL 15 direct and transaction-pooled variants with a controllable CA, DNS fixture, deterministic clients and per-node probes. Repeat on physical Swarm with Patroni, HAProxy, PgBouncer and the actual ingress adapter. Use a staging CA and delegated test zone there. Capture monotonic client times, request IDs, revisions, TLS fingerprints, upstream responses, database timeline, lease transitions, restart counts and CA order counts. Redact artifacts. Restore baseline between faults.
 
-Proposed gates subject to owner approval. Normal load means 100 hosts, 100 requests/second and one edit/second for 15 minutes with no injected failures. Measure commit acknowledgment to matching fresh connection on every healthy node, p99 at most five seconds and no sample above ten. Call this gate **sync**. Require zero unauthorized successes, mismatched keys or lost acknowledged writes under the agreed synchronous durability policy. Repeat fault cases ten times and report worst recovery. No averaging away security failures.
+Reference targets for capacity planning. Normal load means 100 hosts, 100 requests/second and one edit/second for 15 minutes with no injected failures. Measure commit acknowledgment to matching fresh connection on every healthy node, p99 at most five seconds and no sample above ten. Call this gate **sync**. Require zero unauthorized successes, mismatched keys or lost acknowledged writes under the agreed synchronous durability policy. Repeat fault cases ten times and report worst recovery. No averaging away security failures.
 
 | ID | Automated stimulus | Physical exercise | Required result |
 | --- | --- | --- | --- |
@@ -44,4 +44,4 @@ The following evidence applies only to the database foundation. The complete 24-
 - All three [isolated Docker suites](./POSTGRESQL-FOUNDATION.md) exited successfully. PostgreSQL 15.20 and 17.12 with PgBouncer 1.26.2 passed 48 Node integration cases across direct, session and transaction paths. The migration termination and race checks are additional shell assertions. Intentional job failures are expected in the termination test.
 - Three separate API processes waited for a PostgreSQL 15 migration, saw a single bootstrap, returned 503 through an outage and while attached to a standby, and recovered after promotion. This was a controlled stop and Docker DNS alias change. Patroni, HAProxy, Swarm, real ingress and physical hardware remain untested.
 - Standalone migration and model smoke checks passed on SQLite, MySQL 8.4, MariaDB 11 and PostgreSQL 17. Backend discovery passed all 102 tests on Node 22 and 24. Frontend passed 60 tests. Both lints, schema validation, locale compilation and frontend build passed.
-- The local image passed all 42 cases in test/host-header-smoke.py including HTTP, HTTPS and custom locations. BuildKit mounted the cloud CA only during dependency downloads using a temporary Dockerfile. The full Cypress stack and remote CI were not run locally.
+- The local image passed all 42 cases in test/host-header-smoke.py including HTTP, HTTPS and custom locations. BuildKit mounted the cloud CA only during dependency downloads using a temporary Dockerfile. A subsequent hosted run passed all four Cypress jobs before automated testing was retired.

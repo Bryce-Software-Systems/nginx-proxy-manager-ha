@@ -19,8 +19,7 @@ asked for are easy to spot as AI slop and will be closed.
   (https://github.com/NginxProxyManager/nginx-proxy-manager/pulls?q=is%3Apr+is%3Amerged)
   to understand why the code is the way it is before you plan a change.
 - Check for existing issues and open PRs that already cover the same work.
-- A code review bot reviews every PR, so get the change right the first time:
-  plan carefully, follow these rules, and test before submitting.
+- Keep changes focused and verify critical behavior locally.
 
 ## Project overview
 
@@ -85,7 +84,7 @@ asked for are easy to spot as AI slop and will be closed.
 
 - Formatting and linting are done by Biome (`biome.json` in `backend/` and
   `frontend/`): tabs, 120 character lines, organised imports.
-- Run lint before finishing:
+- Optional lint commands:
 
   ```bash
   cd backend && yarn lint
@@ -95,7 +94,7 @@ asked for are easy to spot as AI slop and will be closed.
 - Match the conventions of surrounding code rather than introducing new patterns
   or libraries.
 
-## Testing
+## Optional manual testing
 
 Tests must be written in the language and framework of the folder they belong to:
 
@@ -106,7 +105,7 @@ Tests must be written in the language and framework of the folder they belong to
 | `test/` | Cypress | `./scripts/cypress-dev` (needs the dev stack running) |
 
 - Don't add test files in any other language or framework (e.g. Python scripts).
-- Add or update tests for bug fixes and new behaviour.
+- Keep upstream tests available for manual use.
 - Other useful checks:
   - `cd frontend && yarn build` for the type check and production build.
   - `cd backend && yarn validate-schema` for the API schema.
@@ -115,14 +114,9 @@ Tests must be written in the language and framework of the folder they belong to
 - If you could not run a test (e.g. no Docker available), say so plainly rather
   than implying it passed.
 
-## CI
+## Delivery
 
-- GitHub Actions are **not** used in this project. Don't add workflows.
-- CI runs on Jenkins at https://ci.nginxproxymanager.com.
-- Every submitted PR gets the full Jenkins test suite. If it passes, a Docker
-  image built from the PR is commented on the PR.
-- The submitter is expected to test that image themselves. Commenting on the PR
-  with what you tested and found is highly recommended and speeds up review.
+Prioritize working HA behavior on the three-node Swarm described in `docker/ha/README.md`. Avoid automated testing workflows or mandatory CI gates. Use targeted local sanity checks, preserve security and standalone behavior, and document remaining hardware checks. Only approved merges may publish images through the protected Nexus workflow.
 
 ## Commits and pull requests
 

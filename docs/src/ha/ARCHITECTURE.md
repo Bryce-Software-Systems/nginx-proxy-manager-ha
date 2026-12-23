@@ -1,6 +1,6 @@
 # Optional active-active mode
 
-> Phase 1 status and operating instructions are in the [PostgreSQL foundation](./POSTGRESQL-FOUNDATION.md). The original plan below includes future work.
+> Earlier design notes. See [current behavior](./POSTGRESQL-FOUNDATION.md) and [delivery checklist](./ROADMAP.md).
 
 **Proposal for review.** Start with the [verified baseline](./ARCHITECTURE-AUDIT.md). Keep Express, Objection, React, Liquid, Nginx and Certbot. Add a storage interface for secrets and files, a transaction boundary around mutations and a local reconciliation worker. Keep existing standalone behavior and all its databases when NPM_HA_ENABLED is absent or false. Follow lib/config.js and s6 __FILE conventions. Fail closed on invalid mode, missing keys or non-PostgreSQL HA configuration. Never silently create a local database.
 

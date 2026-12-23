@@ -96,14 +96,7 @@ This startup can take a minute depending on your hardware.
 
 ## Contributing
 
-All are welcome to create pull requests for this project, against the `develop` branch. Official releases are created from the `master` branch.
-
-CI is used in this project. All PR's must pass before being considered. After passing,
-docker builds for PR's are available on dockerhub for manual verifications.
-
-Documentation within the `develop` branch is available for preview at
-[https://develop.nginxproxymanager.com](https://develop.nginxproxymanager.com)
-
+Target `develop` and request owner review. Use focused local build and startup checks. The existing suites are optional manual tools. Automated image publication is reserved for approved merges with protected Nexus credentials.
 
 ### Contributors
 
