@@ -1,10 +1,11 @@
+import { initializeState } from "./ha-files.js";
 import { readdirSync } from "node:fs";
 import db from "../db.js";
 import { bootstrap } from "../setup.js";
 
 const upstream = { directory: "migrations", tableName: "migrations" };
 const foundation = { directory: "ha-migrations", schemaName: "npm_ha", tableName: "history" };
-const version = 1;
+const version = 2;
 const filenames = ({ directory }) =>
 	readdirSync(new URL(`../${directory}/`, import.meta.url))
 		.filter((name) => name.endsWith(".js"))
@@ -66,6 +67,7 @@ export async function migrateCluster() {
 		await trx.raw("CREATE SCHEMA IF NOT EXISTS npm_ha");
 		await trx.migrate.latest(foundation);
 		const identity = await verifySchema(trx);
+		await initializeState(trx, identity);
 		await bootstrap(trx);
 		return identity;
 	});

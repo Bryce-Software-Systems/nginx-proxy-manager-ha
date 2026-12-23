@@ -1,7 +1,7 @@
 // Objection Docs:
 // http://vincit.github.io/objection.js/
 
-import { Model } from "objection";
+import { Model } from "./base.js";
 import db from "../db.js";
 import now from "./now_helper.js";
 

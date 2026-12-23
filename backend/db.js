@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+export const transactionScope = new AsyncLocalStorage();
 import knex from "knex";
 import { configGet, configHas } from "./lib/config.js";
 import { haEnabled } from "./lib/ha.js";
@@ -45,6 +47,7 @@ const generateDbConfig = () => {
 };
 
 const getInstance = () => {
+	if (transactionScope.getStore()) return transactionScope.getStore().trx;
 	if (!instance) {
 		instance = knex(generateDbConfig());
 	}

@@ -5,5 +5,9 @@ set -e
 
 . /usr/bin/common.sh
 
+if [ "${NPM_HA_ENABLED:-false}" = true ]; then
+	while [ ! -f /data/.ha/live/nginx.conf ]; do sleep 1; done
+	exec s6-setuidgid "$PUID:$PGID" nginx -c /data/.ha/live/nginx.conf
+fi
 log_info 'Starting nginx ...'
 exec s6-setuidgid "$PUID:$PGID" nginx

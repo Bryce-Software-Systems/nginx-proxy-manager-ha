@@ -4,6 +4,8 @@
 set -e
 # Never trace secret material.
 set +x
+# In HA, only the backend reads secret files. Keep them out of child environments.
+if [ "${NPM_HA_ENABLED:-false}" = true ]; then return 0; fi
 
 # in s6, environmental variables are written as text files for s6 to monitor
 # search through full-path filenames for files ending in "__FILE"

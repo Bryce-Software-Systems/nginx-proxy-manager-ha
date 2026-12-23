@@ -23,7 +23,7 @@ const configure = () => {
 				"HA requires environment configuration only. Remove JSON configuration or select NODE_ENV=production.",
 			);
 		const database = postgresOptions(process.env);
-		logger.warn("Experimental HA database foundation only. Background jobs disabled.");
+		logger.warn("HA enabled. PostgreSQL writer and encrypted state required.");
 		if (!database.ssl) logger.warn("PostgreSQL TLS explicitly disabled");
 		instance = { database };
 		return;
@@ -130,6 +130,7 @@ const getKeys = () => {
 		logger.debug("Checking for keys file:", keysFile);
 	}
 	if (!fs.existsSync(keysFile)) {
+		if (haEnabled) throw new Error("Shared signing key missing");
 		generateKeys();
 	} else if (process.env.DEBUG) {
 		logger.info("Keys file exists OK");
