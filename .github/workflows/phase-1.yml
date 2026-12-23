@@ -1,0 +1,61 @@
+name: Phase 1 validation
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: yarn install --frozen-lockfile && yarn test
+        working-directory: backend
+      - run: scripts/ci/ha-foundation
+      - run: scripts/ci/ha-recovery
+
+  cypress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [sqlite, mysql, postgres, isolated]
+    env:
+      COMPOSE_PROJECT_NAME: npm_fulltest
+      IMAGE: nginx-proxy-manager
+      BRANCH_LOWER: phase1
+      BUILD_NUMBER: "1"
+      COMPOSE_FILE: docker/docker-compose.ci.yml:docker/docker-compose.ci.${{ matrix.stack }}.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: yarn install --frozen-lockfile && yarn locale-compile && yarn build
+        working-directory: frontend
+      - run: docker build -f docker/Dockerfile -t nginx-proxy-manager:phase1-ci-1 --build-arg BUILD_COMMIT="$GITHUB_SHA" .
+      - run: |
+          scripts/ci/fulltest-cypress "${{ matrix.stack }}"
+          id=$(docker compose ps --all -q cypress)
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          cases = [case for path in Path('test/results/junit').glob('*.xml')
+                   for case in ET.parse(path).iter('testcase')]
+          passed = sum(all(case.find(tag) is None for tag in ('skipped', 'failure', 'error')) for case in cases)
+          print(f'{passed} passed of {len(cases)} reported cases')
+          if not passed or any(c.find('failure') is not None or c.find('error') is not None for c in cases):
+              raise SystemExit(1)
+          PY
