@@ -1,0 +1,12 @@
+**
+!backend/
+!backend/**
+backend/node_modules/
+backend/.env*
+backend/config/*.json
+backend/*.log
+!docker/rootfs/
+!docker/rootfs/**
+!docker/scripts/install-s6
+!frontend/dist/
+!frontend/dist/**

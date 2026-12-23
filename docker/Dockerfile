@@ -33,7 +33,9 @@ RUN echo "fs.file-max = 65535" > /etc/sysctl.conf \
 
 # s6 overlay
 COPY docker/scripts/install-s6 /tmp/install-s6
-RUN /tmp/install-s6 "${TARGETPLATFORM}" && rm -f /tmp/install-s6
+RUN --mount=type=secret,id=build_ca \
+	if [ -s /run/secrets/build_ca ]; then export CURL_CA_BUNDLE=/run/secrets/build_ca; fi; \
+	/tmp/install-s6 "${TARGETPLATFORM}" && rm -f /tmp/install-s6
 
 EXPOSE 80 81 443
 
@@ -47,7 +49,9 @@ WORKDIR /etc/ssl/certs
 RUN ln -s NginxProxyManager.crt 1d0e3f10.0 && update-ca-certificates
 
 WORKDIR /app
-RUN yarn install \
+RUN --mount=type=secret,id=build_ca \
+	if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
+	yarn install --frozen-lockfile \
 	&& yarn cache clean
 
 # Remove frontend service not required for prod, dev nginx config as well

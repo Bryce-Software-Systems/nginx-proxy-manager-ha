@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eo pipefail
+/usr/bin/check-health >/dev/null
+curl -fsS --max-time 6 "http://127.0.0.1:${NPM_ADMIN_PORT:-81}/api/" |
+	jq -e '.status == "OK" and .setup == true' >/dev/null

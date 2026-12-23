@@ -6,7 +6,7 @@ import { isDebugMode } from "./lib/config.js";
 import cors from "./lib/express/cors.js";
 import jwt from "./lib/express/jwt.js";
 import { haEnabled } from "./lib/ha.js";
-import { checkWriter } from "./lib/ha-schema.js";
+import { challenge, management } from "./lib/ha-runtime.js";
 import { debug, express as logger } from "./logger.js";
 import mainRoutes from "./routes/main.js";
 
@@ -57,19 +57,8 @@ app.use((_, res, next) => {
 });
 
 if (haEnabled) {
-	app.use(async (req, res, next) => {
-		try {
-			await checkWriter();
-		} catch {
-			return res.status(503).json({ error: { code: 503, message: "Compatible PostgreSQL writer unavailable" } });
-		}
-		// No uncoordinated configuration, certificate or setup writes in Phase 1.
-		if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !(req.method === "POST" && req.path === "/tokens"))
-			return res
-				.status(503)
-				.json({ error: { code: 503, message: "Experimental HA management changes disabled" } });
-		next();
-	});
+	app.get("/.well-known/acme-challenge/:token", challenge);
+	app.use(management);
 }
 app.use(jwt());
 app.use("/", mainRoutes);

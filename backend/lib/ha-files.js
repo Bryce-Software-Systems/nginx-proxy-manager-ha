@@ -7,15 +7,27 @@ import { open, protect, protectedFields, seal, unlock } from "./ha-crypto.js";
 
 const base = "/data/.ha";
 const directories = ["nginx", "access", "custom_ssl", "letsencrypt"];
-const empty = ["default_host", "default_www", "proxy_host", "redirection_host", "stream", "dead_host", "temp", "custom"];
+const empty = [
+	"default_host",
+	"default_www",
+	"proxy_host",
+	"redirection_host",
+	"stream",
+	"dead_host",
+	"temp",
+	"custom",
+];
 const limit = 32 * 1024 * 1024;
 const run = promisify(execFile);
 
 function validLink(name, target) {
-	return /^letsencrypt\/live\/npm-\d+\/(fullchain|chain|cert|privkey)\.pem$/.test(name) &&
-		!path.isAbsolute(target) && /^letsencrypt\/archive\/npm-\d+\/(fullchain|chain|cert|privkey)\d+\.pem$/.test(
-			path.normalize(path.join(path.dirname(name), target))
-		);
+	return (
+		/^letsencrypt\/live\/npm-\d+\/(fullchain|chain|cert|privkey)\.pem$/.test(name) &&
+		!path.isAbsolute(target) &&
+		/^letsencrypt\/archive\/npm-\d+\/(fullchain|chain|cert|privkey)\d+\.pem$/.test(
+			path.normalize(path.join(path.dirname(name), target)),
+		)
+	);
 }
 
 // Only capture durable files. Never follow symlinks or package logs, process locks or scratch credentials.
@@ -27,8 +39,13 @@ export function capture(root) {
 		const stat = fs.lstatSync(filename);
 		if (stat.isDirectory()) {
 			for (const child of fs.readdirSync(filename).sort()) {
-				if (child.startsWith(".") || child.endsWith(".err") || name === "nginx/temp" ||
-					(name === "letsencrypt" && child === "credentials")) continue;
+				if (
+					child.startsWith(".") ||
+					child.endsWith(".err") ||
+					name === "nginx/temp" ||
+					(name === "letsencrypt" && child === "credentials")
+				)
+					continue;
 				visit(name + "/" + child);
 			}
 		} else if (stat.isSymbolicLink()) {
@@ -63,18 +80,31 @@ export async function initializeState(trx, identity) {
 	const source = process.env.NPM_HA_IMPORT;
 	if (!source) {
 		for (const table of ["proxy_host", "dead_host", "redirection_host", "stream", "access_list", "certificate"]) {
-			if (await trx(table).where({ is_deleted: 0 }).first()) throw new Error("Existing installation needs asset import");
+			if (await trx(table).where({ is_deleted: 0 }).first())
+				throw new Error("Existing installation needs asset import");
 		}
 	}
-	const keys = source ? JSON.parse(fs.readFileSync(path.join(source, "keys.json"), "utf8")) :
-		generateKeyPairSync("rsa", {
-			modulusLength: 3072,
-			privateKeyEncoding: { type: "pkcs8", format: "pem" },
-			publicKeyEncoding: { type: "spki", format: "pem" },
-		});
+	const keys = source
+		? JSON.parse(fs.readFileSync(path.join(source, "keys.json"), "utf8"))
+		: generateKeyPairSync("rsa", {
+				modulusLength: 3072,
+				privateKeyEncoding: { type: "pkcs8", format: "pem" },
+				publicKeyEncoding: { type: "spki", format: "pem" },
+			});
 	const pair = source ? keys : { key: keys.privateKey, pub: keys.publicKey };
 	verifyKeys(pair);
 	const files = source ? capture(source) : {};
+	if (source) {
+		for (const table of ["proxy_host", "redirection_host", "dead_host", "stream"]) {
+			for (const { id } of await trx(table).where({ is_deleted: 0, enabled: 1 }).select("id"))
+				if (!files["nginx/" + table + "/" + id + ".conf"]) throw new Error("Missing imported host");
+		}
+		for (const { id, provider } of await trx("certificate").where({ is_deleted: 0 }).select("id", "provider")) {
+			const folder = (provider === "letsencrypt" ? "letsencrypt/live/" : "custom_ssl/") + "npm-" + id;
+			for (const name of ["fullchain.pem", "privkey.pem"])
+				if (!files[folder + "/" + name]) throw new Error("Missing imported certificate");
+		}
+	}
 	for (const [table, fields] of Object.entries(protectedFields)) {
 		const columns = await trx(table).columnInfo();
 		const selected = fields.filter((name) => columns[name]);
@@ -124,12 +154,16 @@ export async function validate(dir) {
 	for (const name of fs.readdirSync(dir + "/compiled", { recursive: true })) {
 		if (!name.endsWith(".conf")) continue;
 		const file = path.join(dir, "compiled", name);
-		let text = fs.readFileSync(file, "utf8")
+		let text = fs
+			.readFileSync(file, "utf8")
 			.replaceAll("/data/nginx/", dir + "/compiled/")
 			.replaceAll("/data/access/", dir + "/access/")
 			.replaceAll("/data/custom_ssl/", dir + "/custom_ssl/")
 			.replaceAll("/etc/letsencrypt/", dir + "/letsencrypt/");
-		if (/^(proxy_host|dead_host|redirection_host)\//.test(name) && !text.includes("include conf.d/include/letsencrypt-acme-challenge.conf;"))
+		if (
+			/^(proxy_host|dead_host|redirection_host)\//.test(name) &&
+			!text.includes("include conf.d/include/letsencrypt-acme-challenge.conf;")
+		)
 			text = text.replace(/^server \{/m, "server {\n  include conf.d/include/letsencrypt-acme-challenge.conf;");
 		fs.writeFileSync(file, text, { mode: 0o600 });
 	}

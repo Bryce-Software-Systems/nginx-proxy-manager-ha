@@ -1,3 +1,5 @@
+import { haEnabled } from "../lib/ha.js";
+import { reserveOrder } from "../lib/ha-runtime.js";
 import fs from "node:fs";
 import https from "node:https";
 import path from "path";
@@ -167,6 +169,16 @@ const certbotFailureMessage = (stderr, dnsProvider, secrets) => {
  */
 const runCertbot = async (args, opts, dnsProvider, credentials) => {
 	try {
+		if (haEnabled) {
+			const operation = await reserveOrder();
+			opts = { ...opts, env: { ...process.env, ...opts?.env, NPM_HA_OPERATION: operation } };
+			if (args.includes("webroot") || (args[0] === "renew" && args.includes("http"))) {
+				if (args.includes("webroot")) args[args.indexOf("webroot")] = "manual";
+				else args.push("--authenticator", "manual");
+				args.push("--manual-auth-hook", "node /app/scripts/ha-acme.js auth",
+					"--manual-cleanup-hook", "node /app/scripts/ha-acme.js cleanup");
+			}
+		}
 		return await utils.execFile(certbotCommand, args, opts);
 	} catch (err) {
 		if (err instanceof error.CommandError) {
@@ -216,7 +228,7 @@ const internalCertificate = {
 				.format("YYYY-MM-DD HH:mm:ss");
 
 			// Fetch all the letsencrypt certs from the db that will expire within the configured threshold
-			certificateModel
+			return certificateModel
 				.query()
 				.where("is_deleted", 0)
 				.andWhere("provider", "letsencrypt")
@@ -251,6 +263,7 @@ const internalCertificate = {
 									renewed++;
 								})
 								.catch((err) => {
+									if (haEnabled) throw err;
 									// Don't want to stop the train here, just log the error
 									logger.error(err.message);
 								}),
@@ -268,8 +281,9 @@ const internalCertificate = {
 					internalCertificate.intervalProcessing = false;
 				})
 				.catch((err) => {
-					logger.error(err);
 					internalCertificate.intervalProcessing = false;
+					if (haEnabled) throw err;
+					logger.error(err);
 				});
 		}
 	},
@@ -605,7 +619,7 @@ const internalCertificate = {
 
 		if (row.provider === "letsencrypt") {
 			// Revoke the cert. Errors are logged by revokeLetsEncryptSsl.
-			await internalCertificate.revokeLetsEncryptSsl(row);
+			await internalCertificate.revokeLetsEncryptSsl(row, haEnabled);
 			// Certbot leaves the files behind when it can't revoke (e.g. a broken renewal config),
 			// so remove them either way. No host uses them; that was checked above.
 			// The row is already deleted and audited, so leftover files are logged, not thrown:
@@ -708,7 +722,7 @@ const internalCertificate = {
 	 * @returns {Promise}
 	 */
 	writeCustomCert: async (certificate) => {
-		logger.info("Writing Custom Certificate:", certificate);
+		logger.info("Writing Custom Certificate:", certificate.id);
 
 		const dir = `/data/custom_ssl/npm-${certificate.id}`;
 
@@ -1219,6 +1233,10 @@ const internalCertificate = {
 				expires_on: moment(certInfo.dates.to, "X").format("YYYY-MM-DD HH:mm:ss"),
 			});
 
+			if (haEnabled) {
+				delete updatedCertificate.meta.dns_provider_credentials;
+				delete updatedCertificate.meta.certificate_key;
+			}
 			// Add to audit log
 			await internalAuditLog.add(access, {
 				action: "renewed",
@@ -1301,6 +1319,7 @@ const internalCertificate = {
 	 * @returns {Promise}
 	 */
 	renewLetsEncryptSslWithDnsChallenge: async (certificate) => {
+		if (haEnabled) await installPlugin(certificate.meta.dns_provider);
 		const dnsPlugin = dnsPlugins[certificate.meta.dns_provider];
 		if (!dnsPlugin) {
 			throw Error(`Unknown DNS provider '${certificate.meta.dns_provider}'`);
@@ -1624,7 +1643,7 @@ const internalCertificate = {
 		// inheriting the process env
 		const opts = {};
 		if (certificate_id && dns_provider === "route53") {
-			opts.env = process.env;
+			opts.env = { ...process.env };
 			opts.env.AWS_CONFIG_FILE = `/etc/letsencrypt/credentials/credentials-${certificate_id}`;
 		}
 
