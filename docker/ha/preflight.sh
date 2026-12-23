@@ -4,6 +4,9 @@
 set -uo pipefail
 : "${NPM_DB_HOST:?Set the PostgreSQL writer DNS name}"
 ca=${1:?Pass the database CA file}
+for tool in ss openssl; do
+  command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 2; }
+done
 status=0
 for port in "${NPM_HTTP_PORT:-80}" "${NPM_HTTPS_PORT:-443}" "${NPM_ADMIN_PUBLISHED_PORT:-81}"; do
   if [[ -n $(ss -Hltn "sport = :$port") ]]; then
