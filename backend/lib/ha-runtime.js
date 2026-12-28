@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { hostname } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
+import { policyHosts } from "../appsec/policy.js";
 import { defaultSecurity, effectiveHost, protectedHost } from "../appsec/security.js";
 import db, { transactionScope } from "../db.js";
 import { global as logger } from "../logger.js";
@@ -12,9 +13,8 @@ import { open, seal, unlock } from "./ha-crypto.js";
 import { capture, discard, point, stage, validate } from "./ha-files.js";
 import { createProbes } from "./ha-health.js";
 import { bypassesInspection } from "./ha-nginx.js";
-import { policyFor } from "./ha-security.js";
-import { policyHosts } from "../appsec/policy.js";
 import { checkWriter, verifySchema } from "./ha-schema.js";
+import { policyFor } from "./ha-security.js";
 import { createReporter } from "./ha-status.js";
 
 let identity;

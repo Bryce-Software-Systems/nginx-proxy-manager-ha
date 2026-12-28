@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync, renameSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -11,6 +11,7 @@ import {
 	defaultHost,
 	defaultSecurity,
 	hostFingerprint,
+	importedSecurity,
 	nginxHost,
 	renderSecurityPolicy,
 	SecurityError,
@@ -19,8 +20,9 @@ import {
 } from "../appsec/security.js";
 import { createStore, objectKey } from "../appsec/store.js";
 import { createTail } from "../appsec/tail.js";
-import { unlock } from "../lib/ha-crypto.js";
 import { deployment } from "../lib/ha-appsec.js";
+import { convertRow } from "../lib/ha-convert.js";
+import { unlock } from "../lib/ha-crypto.js";
 import { createProbes } from "../lib/ha-health.js";
 import { bypassesInspection, instanceConf } from "../lib/ha-nginx.js";
 import { applySecurity } from "../lib/ha-security.js";
@@ -229,4 +231,29 @@ test("a host is only reported active where a replica has applied its settings", 
 	const state = deployment(nodes, { id: 1, revision: 5n, fingerprint: "new" });
 	assert.deepEqual(state, { replicas: 4, active: 1, pending: ["b", "c", "d"] });
 	assert.deepEqual(deployment(nodes, { id: 1, revision: 5n, fingerprint: null }).pending, ["c", "d"]);
+});
+
+test("importing an old policy keeps every host protected", () => {
+	const base = `policies:
+  default:
+    mode: prevent-learn
+  specific-rules:
+    - host: watch.test
+      mode: detect-learn
+    - host: off.test
+      mode: inactive
+`;
+	const host = (id, name) => ({ id, domain_names: JSON.stringify([name]) });
+	const security = importedSecurity(base, [host(1, "other.test"), host(2, "watch.test"), host(3, "off.test")]);
+	assert.equal(security.hosts[1].waf.enabled, true);
+	assert.equal(security.hosts[1].waf.mode, "policy");
+	assert.equal(security.hosts[2].waf.mode, "detect");
+	assert.equal(security.hosts[3], undefined);
+	assert.equal(security.defaults.protect_new_hosts, true);
+});
+
+test("SQLite rows lose unknown columns and keep their dates", () => {
+	const columns = { id: { type: "integer" }, created_on: { type: "timestamp without time zone" } };
+	const row = convertRow({ id: 4, created_on: 0, use_openappsec: 1 }, columns);
+	assert.deepEqual(row, { id: 4, created_on: new Date(0) });
 });

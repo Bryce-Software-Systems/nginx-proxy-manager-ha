@@ -159,6 +159,24 @@ export function effectiveHost(security, id) {
 	return { ...host, effective: { policy: key, name: policy.name, mode, confidence: policy.confidence } };
 }
 
+// Settings for hosts imported together with a local_policy.yaml. hosts: rows of proxy_host.
+export function importedSecurity(base, hosts) {
+	const { policies } = parsePolicy(base);
+	const security = defaultSecurity(base);
+	security.defaults.protect_new_hosts = true;
+	for (const { id, domain_names } of hosts) {
+		const domains = typeof domain_names === "string" ? JSON.parse(domain_names) : domain_names;
+		const modes = domains.map((domain) => {
+			const rule = policies["specific-rules"]?.find((item) => item.host === domain);
+			return rule?.mode ?? policies.default.mode ?? "prevent";
+		});
+		if (modes.every((mode) => mode.startsWith("inactive"))) continue;
+		security.hosts[id] = protectedHost();
+		if (!modes.some((mode) => mode.startsWith("prevent"))) security.hosts[id].waf.mode = "detect";
+	}
+	return security;
+}
+
 // What an instance's agent has to have applied for a host's WAF settings to be in force there. Domains are compared
 // as a set, so that the backend can compute the same value from the database.
 export function hostFingerprint(security, id, domains) {

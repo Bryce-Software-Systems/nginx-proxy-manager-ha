@@ -3,10 +3,11 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } fr
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { defaultSecurity } from "../appsec/security.js";
 import { parsePolicy } from "../appsec/policy.js";
+import { defaultSecurity, importedSecurity } from "../appsec/security.js";
 import { objectKey, sealObject } from "../appsec/store.js";
 import { appsecEnabled } from "./ha.js";
+import { convertSqlite } from "./ha-convert.js";
 import { open, protect, protectedFields, seal, unlock } from "./ha-crypto.js";
 import { bypassesInspection, instanceConf } from "./ha-nginx.js";
 import { applySecurity } from "./ha-security.js";
@@ -84,6 +85,7 @@ export async function initializeState(trx, identity) {
 		return;
 	}
 	const source = process.env.NPM_HA_IMPORT;
+	if (source) await convertSqlite(trx, source);
 	if (!source) {
 		for (const table of ["proxy_host", "dead_host", "redirection_host", "stream", "access_list", "certificate"]) {
 			if (await trx(table).where({ is_deleted: 0 }).first())
@@ -121,18 +123,18 @@ export async function initializeState(trx, identity) {
 			await trx(table).where({ id }).update(fields);
 		}
 	}
-	const security = importSecurity(source);
+	const security = await importSecurity(trx, source);
 	await trx("npm_ha.state").insert({ payload: seal("state:1", { keys: pair, files, security }) });
 	await importLearning(trx, source);
 }
 
-// An existing local_policy.yaml becomes the base policy
-function importSecurity(source) {
+// An existing local_policy.yaml becomes the base policy. The installation it comes from inspected every host, so the
+// imported hosts stay protected: migrating must never remove protection without anyone deciding that.
+async function importSecurity(trx, source) {
 	const file = source && path.join(source, "local_policy.yaml");
 	if (!file || !fs.existsSync(file)) return defaultSecurity();
-	const base = fs.readFileSync(file, "utf8");
-	parsePolicy(base);
-	return defaultSecurity(base);
+	const hosts = await trx("proxy_host").where({ is_deleted: 0 }).select("id", "domain_names");
+	return importedSecurity(fs.readFileSync(file, "utf8"), hosts);
 }
 
 // Learning data from an upstream smartsync-shared-files volume (its /db directory)

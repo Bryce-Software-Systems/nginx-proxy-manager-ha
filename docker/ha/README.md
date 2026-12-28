@@ -128,7 +128,7 @@ set the variables from the table above and deploy. Without Portainer:
 docker stack deploy --with-registry-auth -c stack.yml npm
 ```
 
-`docker service ps npm_npm` must show one running task on each of the three nodes. Every node needs 768 MiB of tmpfs
+`docker service ps npm_npm` must show one running task on each of the three nodes. Every node needs about 1.6 GiB of tmpfs
 headroom in addition to process memory.
 
 ## 7. Verify on the three nodes
@@ -168,12 +168,45 @@ headroom in addition to process memory.
 
 ## Importing an existing installation
 
-Not needed for staging. Stop writes and renewals on the source and keep it fenced. Back up its database, `/data` and
-`/etc/letsencrypt` with modes and relative symlinks intact. For PostgreSQL, restore a matching upstream schema into the
-empty `npm` database, owned by the migrator. Convert other engines and verify them first. Put `keys.json`, `nginx/`,
-`access/`, `custom_ssl/` and `letsencrypt/` from the same backup in a private directory on one node. Review custom
-directives and renewal hooks, because they run as code. Set `NPM_IMPORT_NODE` and `NPM_IMPORT_DIR` when running
-`migrate.sh`. Check every host, access list and certificate before cutover.
+This covers upstream Nginx Proxy Manager and the open-appsec-integrated one. Not needed for staging. The import runs
+once, as part of the first migration into an **empty** database, in a single transaction: if anything fails, nothing is
+written.
+
+1. Stop the old installation, or at least all its edits and certificate renewals, and keep a full backup of it. It is
+   your rollback.
+2. Put these, from the same backup, in one private directory on the node that runs the migration:
+
+   | Entry | From the old installation | Needed for |
+   | --- | --- | --- |
+   | `keys.json` | `/data/keys.json` | always |
+   | `nginx/`, `access/`, `custom_ssl/` | `/data/` (those that exist) | hosts, access lists, custom certificates |
+   | `letsencrypt/` | `/etc/letsencrypt`, with relative symlinks intact | Let's Encrypt certificates |
+   | `database.sqlite` | `/data/database.sqlite` | only for SQLite installations |
+   | `local_policy.yaml` | the open-appsec local policy volume | WAF policies |
+   | `appsec-storage/` | the `/db` directory of the smartsync-shared-files volume | learning data (not verified) |
+
+3. **SQLite** installations (the default) are converted during the import; columns that only a fork added are left out.
+   **PostgreSQL** installations restore their database into the empty `npm` database first, owned by the migrator, with
+   no `database.sqlite` in the directory. MySQL and MariaDB are not converted.
+4. Run the migration with `NPM_HA_IMPORT` pointing at the directory. On Swarm set `NPM_IMPORT_NODE` and
+   `NPM_IMPORT_DIR` for `migrate.sh`. With Compose:
+
+   ```bash
+   docker compose --profile migrate run --rm -v /path/to/import:/import:ro -e NPM_HA_IMPORT=/import migrate
+   ```
+
+5. Run `runtime.sql` (the `grant` service), start the instances and check every host, access list and certificate
+   before moving traffic.
+
+**WAF after an import.** When `local_policy.yaml` is present it becomes the base policy, every imported proxy host is
+protected, and new hosts are protected by default. Hosts whose old rule only detected stay in detect mode; hosts whose
+old rule was inactive stay off. For protected hosts, the rule the Security settings generate **replaces** the old
+per-host rule, so its own practices and exceptions no longer apply: re-enter exceptions on the host's Security tab and
+watch for false positives. Only the `v1beta1` policy format is accepted. Policies kept only in the vendor portal, and
+rate-limit rules, are not imported. Without `local_policy.yaml` no host is protected until you enable it.
+
+Review custom Nginx directives and renewal hooks before importing, because they run as code. To roll back, stop the new
+instances and start the old installation from its untouched backup; changes made after cutover are not carried back.
 
 ## Independent hosts with Docker Compose
 
@@ -225,5 +258,5 @@ the Cloudflare and CloudFront lists). Upstream NPM trusts every private network 
 For Cloudflare Tunnel, put the tunnel token in `secrets/tunnel_token`, set `NPM_REAL_IP_HEADER=CF-Connecting-IP` and
 `NPM_TRUSTED_PROXIES` to the subnet of the Compose network the connector is on (`docker network inspect`), and
 start with `--profile tunnel`. Run the same tunnel on several hosts for replicas. Each connector stops while its own
-instance fails traffic health. The connector stops while its instance is unhealthy.
+instance fails traffic health.
 
