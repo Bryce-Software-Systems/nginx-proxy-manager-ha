@@ -40,6 +40,7 @@ const query = (text, values) => pool.query(text, values);
 const status = { revision: "0", healthy: false, error: "starting" };
 let applied = "";
 let rejected = "";
+let retryAt = 0;
 
 function replace(file, text, mode) {
 	writeFileSync(`${file}.new`, text, { mode });
@@ -66,6 +67,11 @@ async function applyFile() {
 
 const body = (text) => text.replace(/^#.*\n/gm, "");
 
+// The agent applies a new policy only while it can reach the vendor service, so a failure is retried. Meanwhile it
+// keeps enforcing the policy it last loaded.
+const retryAfter = 120000;
+let applying = false;
+
 async function update() {
 	const next = read(source);
 	if (!next) return;
@@ -75,7 +81,7 @@ async function update() {
 		status.error = "";
 		return;
 	}
-	if (body(next) === body(rejected)) return;
+	if (body(next) === body(rejected) && Date.now() < retryAt) return;
 	replace(policyFile, next, 0o600);
 	if (await applyFile()) {
 		applied = next;
@@ -85,11 +91,12 @@ async function update() {
 		log(`Applied policy of revision ${revision}`);
 		return;
 	}
-	rejected = next;
-	status.error = `Policy of revision ${revision} was rejected`;
-	log(`${status.error}. Keeping the previous policy.`);
+	// The file the agent may reload by itself goes back to what is in force
 	replace(policyFile, applied, 0o600);
-	await applyFile();
+	rejected = next;
+	retryAt = Date.now() + retryAfter;
+	status.error = `Policy of revision ${revision} is not applied yet. The vendor service may be unreachable.`;
+	log(status.error);
 }
 
 // The orchestration service records the time of the last policy it loaded successfully
@@ -158,8 +165,16 @@ for (;;) {
 	try {
 		tail();
 		status.healthy = enforcing();
-		if (status.healthy) await update();
-		else status.error = "No policy loaded yet";
+		// Applying can take minutes and must not hold up status or events
+		if (!status.healthy) status.error = "No policy loaded yet";
+		else if (!applying) {
+			applying = true;
+			update()
+				.catch((err) => log(`Policy update failed (${err.code || err.message})`))
+				.finally(() => {
+					applying = false;
+				});
+		}
 		publish();
 		if (Date.now() > flushAt) {
 			flushAt = Date.now() + 10000;

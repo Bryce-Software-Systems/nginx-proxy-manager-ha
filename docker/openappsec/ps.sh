@@ -5,7 +5,9 @@ n=$#
 while [ "$n" -gt 0 ]; do
 	arg=$1
 	shift
-	[ "$arg" != "pid,cmd" ] || arg=pid,args
+	case "$arg" in
+	pid,cmd | pid,cmd,args | cmd) arg=$(printf '%s' "$arg" | sed 's/cmd/args/') ;;
+	esac
 	set -- "$@" "$arg"
 	n=$((n - 1))
 done

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { hostname } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
-import { defaultSecurity, effectiveHost } from "../appsec/security.js";
+import { defaultSecurity, effectiveHost, protectedHost } from "../appsec/security.js";
 import db, { transactionScope } from "../db.js";
 import { global as logger } from "../logger.js";
 import errs from "./error.js";
@@ -215,7 +215,7 @@ function protect_new_hosts(value, before, after) {
 	for (const name of Object.keys(after)) {
 		const host = id(name);
 		if (host && !before[name] && !value.hosts[host] && value.defaults.protect_new_hosts)
-			value.hosts[host] = { waf: { enabled: true } };
+			value.hosts[host] = protectedHost();
 	}
 }
 
@@ -353,6 +353,7 @@ export async function management(req, res, next) {
 			),
 		);
 	} catch (err) {
+		if (err !== failed) logger.warn(`Change not saved: ${err.message}`);
 		if (err !== failed || !send) {
 			res.end = end;
 			if (res.headersSent) return res.destroy();

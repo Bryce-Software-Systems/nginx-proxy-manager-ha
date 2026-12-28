@@ -108,6 +108,10 @@ test("generates directives and switches inspection per host", (t) => {
 	assert.ok(!readFileSync(file, "utf8").includes("cp-nano"));
 	assert.deepEqual(nginxHost(defaultSecurity(), 2, { appsec: true, inspect: true }), { http: [], server: [] });
 	assert.equal(defaultHost().waf.enabled, false);
+	// A partial stored record must not break rendering
+	const partial = defaultSecurity();
+	partial.hosts[1] = { waf: { enabled: true } };
+	assert.deepEqual(nginxHost(partial, 1, { appsec: true, inspect: true }).server, ["cp-nano-nginx-attachment on;"]);
 });
 
 test("instance configuration keeps inspection off except where enabled", () => {

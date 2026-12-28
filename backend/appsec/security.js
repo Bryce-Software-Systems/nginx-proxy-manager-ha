@@ -32,6 +32,12 @@ export const defaultHost = () => ({
 	client_ca: "",
 });
 
+export const protectedHost = () => {
+	const host = defaultHost();
+	host.waf.enabled = true;
+	return host;
+};
+
 export const allPolicies = (security) => ({ ...builtinPolicies, ...security.policies });
 
 const require_ = (ok, message) => {
@@ -143,7 +149,9 @@ export function validateGlobal({ defaults, policies, base }) {
 }
 
 export function effectiveHost(security, id) {
-	const host = security.hosts[id] ?? defaultHost();
+	const base = defaultHost();
+	const stored = security.hosts[id];
+	const host = { ...base, ...stored, waf: { ...base.waf, ...stored?.waf } };
 	const policies = allPolicies(security);
 	const key = host.waf.policy ?? security.defaults.policy;
 	const policy = policies[key] ?? builtinPolicies.recommended;
