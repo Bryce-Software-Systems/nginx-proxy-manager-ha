@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import path, { join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { load } from "js-yaml";
 import { createBuffer, parseEvent } from "../appsec/events.js";
@@ -260,7 +260,7 @@ test("SQLite rows lose unknown columns and keep their dates", () => {
 });
 
 test("policy is not reported current while inspection is down", async () => {
-	const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "npm-status-")), "status.json");
+	const file = join(mkdtempSync(join(tmpdir(), "npm-status-")), "status.json");
 	const report = createReporter({
 		db: () => {
 			throw new Error("no database");
@@ -270,6 +270,6 @@ test("policy is not reported current while inspection is down", async () => {
 	const state = { appsec: true, summary: { fail_closed: 1 }, wanted: {} };
 	for (const inspecting of [true, false]) {
 		await report(1n, "", { ...state, inspecting });
-		assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).policyCurrent, inspecting);
+		assert.equal(JSON.parse(readFileSync(file, "utf8")).policyCurrent, inspecting);
 	}
 });
