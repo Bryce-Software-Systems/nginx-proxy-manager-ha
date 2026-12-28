@@ -166,6 +166,68 @@ headroom in addition to process memory.
 - **Limits.** Encrypted configuration and certificate files are capped at 32 MiB in total. Editing files inside a task
   is not supported.
 
+## Isolated staging on one host
+
+A first deployment with its own database, no production traffic and no real certificates. Use a throwaway host that can
+reach the open-appsec cloud over HTTPS. No image is in a registry, so build it there from a checkout of the commit to
+test:
+
+```bash
+NEXUS_IMAGE=local/npm-ha bash docker/ha/publish.sh
+```
+
+This prints the tag, `local/npm-ha:sha-<commit>`, and pushes nothing. Then, in `docker/ha`, create the secrets (once):
+
+```bash
+./init-secrets.sh secrets admin@example.com standalone
+```
+
+Write the settings:
+
+```bash
+printf '%s\n' "NPM_IMAGE=local/npm-ha:sha-$(git rev-parse HEAD)" NPM_DB_HOST=postgres NPM_DB_PORT=5432 NPM_NODE_NAME=staging-1 LE_STAGING=1 > staging.env
+```
+
+Define a short command for this deployment:
+
+```bash
+dc() { docker compose --env-file staging.env -p npm-staging -f compose.yml -f compose.standalone.yml "$@"; }
+```
+
+Initialise the database and start:
+
+```bash
+dc --profile migrate run --rm migrate && dc --profile migrate run --rm grant && dc up -d
+```
+
+The UI is on `127.0.0.1:81` and health on `127.0.0.1:8089`. Reach them over SSH, or set `NPM_ADMIN_BIND` and
+`NPM_HEALTH_BIND` to a private address. The first login is the address above and the password in
+`secrets/npm_admin_password`.
+
+| Secret file in `secrets/` | Purpose |
+| --- | --- |
+| `npm_state_key` | Encrypts stored configuration. Copy it elsewhere: backups are unreadable without it |
+| `npm_admin_email`, `npm_admin_password` | First administrator |
+| `npm_migrator_password`, `npm_runtime_password` | Database roles |
+| `db_superuser_password` | Bundled database only |
+| `db_server_key`, `db_server_cert`, `npm_database_ca` | Database TLS |
+| `db_ca_key` | Only to renew the database certificate. Move it offline |
+
+Checklist:
+
+- [ ] Ports 81 and 8089 are not reachable from the internet
+- [ ] `/health/traffic`, `waf`, `database`, `replication` and `policy` on port 8089 return 200
+- [ ] Enable the firewall on a test host. It shows as active, and `?id=1' UNION SELECT username,password FROM users`
+  gets 403
+- [ ] Add an exception and watch it go from pending to active, then remove it
+- [ ] `dc exec npm /command/s6-svc -d /run/service/appsec`: requests are refused and `/health/traffic` fails. The same
+  command with `-u` restores it
+- [ ] `dc up -d --force-recreate npm`: everything comes back from the database
+- [ ] Request a certificate from the Let's Encrypt staging CA (needs public port 80)
+- [ ] `dc stop postgres`: traffic continues and changes are refused. `dc start postgres` recovers
+- [ ] Back up the database, restore it into an empty one and start with the same key
+- [ ] Watch memory for several days
+
 ## Importing an existing installation
 
 This covers upstream Nginx Proxy Manager and the open-appsec-integrated one. Not needed for staging. The import runs

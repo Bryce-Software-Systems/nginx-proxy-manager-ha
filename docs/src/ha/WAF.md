@@ -81,6 +81,11 @@ injection attempts, each marked so the backend log showed what arrived. No attac
   was refused for 84 seconds and `/health/traffic` and `/health/waf` stayed 503. After supervision resumed, the agent
   recovered in about 5 seconds, with one further 2-second readiness blip.
 
+- Every agent process killed with SIGSEGV five times while 8 parallel clients sent requests: of 20,644 requests sent
+  after the kill returned, none reached the backend. No injection attempt reached it in any cycle.
+
+A hung but running agent, and a crash while a large request body is still uploading, were not tested.
+
 A refused request has its connection closed without an HTTP response. The container's own health check only watches
 Nginx, so withdraw instances with `/health/traffic`.
 
