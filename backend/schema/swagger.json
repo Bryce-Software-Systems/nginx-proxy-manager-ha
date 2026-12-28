@@ -21,6 +21,10 @@
 			"description": "Endpoints that do not require authentication"
 		},
 		{
+			"name": "security",
+			"description": "Endpoints related to proxy host security and the web application firewall (HA only)"
+		},
+		{
 			"name": "audit-log",
 			"description": "Endpoints related to Audit Logs"
 		},
@@ -70,6 +74,32 @@
 		}
 	],
 	"paths": {
+		"/security": {
+			"get": {
+				"$ref": "./paths/security/get.json"
+			},
+			"put": {
+				"$ref": "./paths/security/put.json"
+			}
+		},
+		"/security/status": {
+			"get": {
+				"$ref": "./paths/security/status/get.json"
+			}
+		},
+		"/security/events": {
+			"get": {
+				"$ref": "./paths/security/events/get.json"
+			}
+		},
+		"/security/hosts/{hostID}": {
+			"get": {
+				"$ref": "./paths/security/hosts/hostID/get.json"
+			},
+			"put": {
+				"$ref": "./paths/security/hosts/hostID/put.json"
+			}
+		},
 		"/": {
 			"get": {
 				"$ref": "./paths/get.json"

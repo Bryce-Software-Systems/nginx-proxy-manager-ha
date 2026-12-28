@@ -1,0 +1,64 @@
+name: Publish merged image to Nexus
+
+on:
+  push:
+    branches: [main]
+  # To publish the current head of main after publishing has been configured
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# One publication at a time, so that an older run cannot move latest backwards
+concurrency:
+  group: npm-ha-nexus
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Enable only after the protected deployment environment and release runner exist.
+    if: >-
+      github.repository_id == '1506366775' && !github.event.deleted &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      vars.NEXUS_PUBLISH_ENABLED == 'true' && vars.NEXUS_RUNNER_LABEL != ''
+    environment: npm-ha-nexus
+    runs-on: [self-hosted, linux, x64, "${{ vars.NEXUS_RUNNER_LABEL }}"]
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Confirm the exact commit merged through a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            python3 -c '
+          import json, sys
+          sha, repo = sys.argv[1:]
+          sys.exit(not any(p["merged_at"] and p["base"]["ref"] == "main" and
+              p["base"]["repo"]["full_name"] == repo and p["merge_commit_sha"] == sha
+              for p in json.load(sys.stdin)))' "$GITHUB_SHA" "$GITHUB_REPOSITORY"
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Build the reviewed source and publish it
+        env:
+          NEXUS_IMAGE: ${{ vars.NEXUS_IMAGE }}
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$NEXUS_PASSWORD" | docker login "${NEXUS_IMAGE%%/*}" -u "$NEXUS_USERNAME" --password-stdin
+          unset NEXUS_PASSWORD NEXUS_USERNAME
+          bash docker/ha/publish.sh --push | tail -1 >> "$GITHUB_STEP_SUMMARY"

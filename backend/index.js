@@ -3,16 +3,20 @@
 import app from "./app.js";
 import internalCertificate from "./internal/certificate.js";
 import internalIpRanges from "./internal/ip_ranges.js";
+import { getPrivateKey } from "./lib/config.js";
+import { haEnabled, retryDelay } from "./lib/ha.js";
+import { drain, reconcile, startHA } from "./lib/ha-runtime.js";
+import { SchemaError } from "./lib/ha-schema.js";
 import { global as logger } from "./logger.js";
 import { migrateUp } from "./migrate.js";
 import { getCompiledSchema } from "./schema/index.js";
-import setup from "./setup.js";
+import setup, { setupHaLogrotation } from "./setup.js";
 
-const IP_RANGES_FETCH_ENABLED = process.env.IP_RANGES_FETCH_ENABLED !== "false";
+let failures = 0;
+const IP_RANGES_FETCH_ENABLED = !haEnabled && process.env.IP_RANGES_FETCH_ENABLED !== "false";
 
 async function appStart() {
-	return migrateUp()
-		.then(setup)
+	return (haEnabled ? startHA().then(() => getPrivateKey()) : migrateUp().then(setup))
 		.then(getCompiledSchema)
 		.then(() => {
 			if (!IP_RANGES_FETCH_ENABLED) {
@@ -25,7 +29,10 @@ async function appStart() {
 			});
 		})
 		.then(() => {
-			internalCertificate.initTimer();
+			if (haEnabled) {
+				setupHaLogrotation();
+				reconcile(internalCertificate.processExpiringHosts);
+			} else internalCertificate.initTimer();
 			if (IP_RANGES_FETCH_ENABLED) {
 				internalIpRanges.initTimer();
 			}
@@ -35,7 +42,8 @@ async function appStart() {
 
 				process.on("SIGTERM", () => {
 					logger.info(`PID ${process.pid} received SIGTERM`);
-					server.close(() => {
+					server.close(async () => {
+						if (haEnabled) await drain();
 						logger.info("Stopping.");
 						process.exit(0);
 					});
@@ -43,6 +51,15 @@ async function appStart() {
 			});
 		})
 		.catch((err) => {
+			if (haEnabled) {
+				logger.error(
+					err instanceof SchemaError
+						? err.message
+						: `HA startup blocked (${err.code || err.name}). Check database, TLS, secret, file permissions and Nginx configuration.`,
+				);
+				setTimeout(appStart, retryDelay(failures++));
+				return;
+			}
 			logger.error(`Startup Error: ${err.message}`, err);
 			setTimeout(appStart, 1000);
 		});

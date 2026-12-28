@@ -1,0 +1,199 @@
+// Sidecar of the embedded open-appsec agent. It applies the policy the backend generates, keeps learning data in
+// PostgreSQL and records security events. The agent is started once the first policy is in place.
+import { execFile } from "node:child_process";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
+import pg from "pg";
+import { postgresOptions, retryDelay } from "../lib/ha.js";
+import { unlock } from "../lib/ha-crypto.js";
+import { createBuffer, parseEvent } from "./events.js";
+import { policyHosts, policyRevision } from "./policy.js";
+import { createStore, prune } from "./store.js";
+import { createTail } from "./tail.js";
+
+// Written by the unprivileged backend; only its content is used
+const source = "/data/.ha/waf/local_policy.yaml";
+const policyFile = "/ext/appsec/local_policy.yaml";
+// Written here, read by the backend. Root owned, so the backend cannot redirect these writes.
+const statusFile = "/run/npm-appsec/agent.json";
+const run = promisify(execFile);
+const log = (message) => console.log(`[npm-appsec] ${message}`);
+const node = process.env.NPM_NODE_NAME || hostname();
+
+const options = postgresOptions(process.env);
+const pool = new pg.Pool({
+	host: options.host,
+	port: options.port,
+	user: options.user,
+	password: options.password,
+	database: options.name,
+	ssl: options.ssl,
+	max: 3,
+	connectionTimeoutMillis: options.connectionTimeoutMillis,
+	query_timeout: 30000,
+});
+pool.on("error", (err) => log(`Database connection lost (${err.code || err.name})`));
+const query = (text, values) => pool.query(text, values);
+
+// revision and hosts describe the policy the agent is enforcing, never one that is only wanted
+const status = { revision: "0", hosts: {}, healthy: false, error: "starting" };
+let applied = "";
+let rejected = "";
+let retryAt = 0;
+
+function replace(file, text, mode) {
+	writeFileSync(`${file}.new`, text, { mode });
+	renameSync(`${file}.new`, file);
+}
+
+const publish = () => replace(statusFile, JSON.stringify({ ...status, time: Date.now() }), 0o644);
+
+const read = (file) => {
+	try {
+		return readFileSync(file, "utf8");
+	} catch {
+		return "";
+	}
+};
+
+async function applyFile() {
+	// open-appsec-ctl exits non-zero even after success, so read its output
+	const result = await run("open-appsec-ctl", ["--apply-policy", policyFile], { timeout: 180000 }).catch(
+		(err) => err,
+	);
+	return /New policy applied|Policy didn't changed/.test(result.stdout ?? "");
+}
+
+const body = (text) => text.replace(/^#.*\n/gm, "");
+
+// The agent applies a new policy only while it can reach the vendor service, so a failure is retried. Meanwhile it
+// keeps enforcing the policy it last loaded.
+const retryAfter = 120000;
+let applying = false;
+
+async function update() {
+	const next = read(source);
+	if (!next) return;
+	const revision = policyRevision(next);
+	if (body(next) === body(applied)) {
+		status.revision = revision;
+		status.hosts = policyHosts(next);
+		status.error = "";
+		return;
+	}
+	if (body(next) === body(rejected) && Date.now() < retryAt) return;
+	replace(policyFile, next, 0o600);
+	if (await applyFile()) {
+		applied = next;
+		rejected = "";
+		status.revision = revision;
+		status.hosts = policyHosts(next);
+		status.error = "";
+		log(`Applied policy of revision ${revision}`);
+		return;
+	}
+	// The file the agent may reload by itself goes back to what is in force
+	replace(policyFile, applied, 0o600);
+	rejected = next;
+	retryAt = Date.now() + retryAfter;
+	status.error = `Policy of revision ${revision} is not applied yet. The vendor service may be unreachable.`;
+	log(status.error);
+}
+
+// The orchestration service records the time of the last policy it loaded successfully
+function enforcing() {
+	try {
+		const value = JSON.parse(readFileSync("/etc/cp/conf/orchestration_status.json", "utf8"));
+		return Boolean(value["Last policy update"]) && value["Last policy update"] !== "None";
+	} catch {
+		return false;
+	}
+}
+
+const buffer = createBuffer();
+const tail = createTail("/var/log/nano_agent", /^cp-nano-http-transaction-handler\.log/, (line) =>
+	buffer.add(parseEvent(line)),
+);
+
+async function flush() {
+	const { rows, dropped } = buffer.take();
+	if (dropped) log(`${dropped} security events were not recorded: buffer full`);
+	if (!rows.length) return;
+	const columns = ["time", "node", "host", "action", "incident", "severity", "source_ip", "method", "path"];
+	columns.push("matched", "count");
+	const values = [];
+	const tuples = rows.map((row) => {
+		const start = values.length;
+		values.push(...columns.map((column) => (column === "node" ? node : row[column])));
+		return `(${columns.map((_, i) => `$${start + i + 1}`).join(",")})`;
+	});
+	try {
+		await query(`INSERT INTO npm_ha.security_event (${columns.join(",")}) VALUES ${tuples.join(",")}`, values);
+	} catch (err) {
+		buffer.restore(rows);
+		throw err;
+	}
+}
+
+// Initial state. A cold container waits here for PostgreSQL and for the backend's first policy.
+publish();
+for (let attempt = 0; ; attempt++) {
+	try {
+		const {
+			rows: [cluster],
+		} = await query("SELECT cluster_id FROM npm_ha.cluster");
+		unlock(cluster.cluster_id);
+		break;
+	} catch (err) {
+		log(`Waiting for PostgreSQL (${err.code || err.message})`);
+		await delay(retryDelay(attempt));
+	}
+}
+while (!read(source)) await delay(1000);
+applied = read(source);
+replace(policyFile, applied, 0o600);
+
+createStore({ query, syncPort: 8191, log }).listen(8190, "127.0.0.1", () => {
+	log("Learning storage ready");
+	writeFileSync("/tmp/npm-appsec-ready", "");
+});
+
+let flushAt = 0;
+let pruneAt = 0;
+for (;;) {
+	await delay(2000);
+	try {
+		tail();
+		const loaded = enforcing();
+		// The first policy is the one the agent found when it started
+		if (loaded && !status.healthy && status.revision === "0") {
+			status.revision = policyRevision(applied);
+			status.hosts = policyHosts(applied);
+			status.error = "";
+		}
+		status.healthy = loaded;
+		// Applying can take minutes and must not hold up status or events
+		if (!status.healthy) status.error = "No policy loaded yet";
+		else if (!applying) {
+			applying = true;
+			update()
+				.catch((err) => log(`Policy update failed (${err.code || err.message})`))
+				.finally(() => {
+					applying = false;
+				});
+		}
+		publish();
+		if (Date.now() > flushAt) {
+			flushAt = Date.now() + 10000;
+			await flush();
+		}
+		if (Date.now() > pruneAt) {
+			pruneAt = Date.now() + 86400000;
+			await prune(query);
+		}
+	} catch (err) {
+		log(`Sidecar error (${err.code || err.message}). The loaded policy stays active.`);
+	}
+}

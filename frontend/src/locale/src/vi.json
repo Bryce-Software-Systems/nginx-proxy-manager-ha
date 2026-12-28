@@ -728,6 +728,249 @@
 	"save": {
 		"defaultMessage": "Lưu"
 	},
+	"security": {
+		"defaultMessage": "Bảo mật"
+	},
+	"security.action": {
+		"defaultMessage": "Hành động"
+	},
+	"security.add-policy": {
+		"defaultMessage": "Thêm chính sách"
+	},
+	"security.advanced": {
+		"defaultMessage": "Bảo vệ bổ sung (tùy chọn)"
+	},
+	"security.agents": {
+		"defaultMessage": "Tác nhân kiểm tra hoạt động tốt"
+	},
+	"security.audit": {
+		"defaultMessage": "Thay đổi cấu hình được ghi trong nhật ký kiểm toán"
+	},
+	"security.base-policy": {
+		"defaultMessage": "Chính sách open-appsec gốc (nâng cao)"
+	},
+	"security.blocked": {
+		"defaultMessage": "Đã chặn (24 giờ)"
+	},
+	"security.bypassed": {
+		"defaultMessage": "Không thể kiểm tra trên phiên bản này. Các máy chủ được đặt cho qua khi lỗi hiện không được bảo vệ."
+	},
+	"security.client-ca": {
+		"defaultMessage": "Yêu cầu chứng chỉ máy khách được ký bởi (PEM)"
+	},
+	"security.component": {
+		"defaultMessage": "Thành phần"
+	},
+	"security.component.appsec": {
+		"defaultMessage": "Tác nhân kiểm tra"
+	},
+	"security.component.npm": {
+		"defaultMessage": "Máy chủ proxy"
+	},
+	"security.confidence": {
+		"defaultMessage": "Độ tin cậy tối thiểu"
+	},
+	"security.confidence.critical": {
+		"defaultMessage": "Nghiêm trọng (ít cảnh báo sai nhất)"
+	},
+	"security.confidence.high": {
+		"defaultMessage": "Cao"
+	},
+	"security.confidence.medium": {
+		"defaultMessage": "Trung bình (chặt chẽ nhất)"
+	},
+	"security.connection-limit": {
+		"defaultMessage": "Số kết nối mỗi máy khách"
+	},
+	"security.count": {
+		"defaultMessage": "Số lượng"
+	},
+	"security.custom-policies": {
+		"defaultMessage": "Chính sách tùy chỉnh"
+	},
+	"security.default-policy": {
+		"defaultMessage": "Chính sách mặc định"
+	},
+	"security.defaults": {
+		"defaultMessage": "Mặc định và chính sách"
+	},
+	"security.deployment-state": {
+		"defaultMessage": "Áp dụng trên"
+	},
+	"security.deployment.active": {
+		"defaultMessage": "Cài đặt đã lưu đang áp dụng trên tất cả {total} phiên bản."
+	},
+	"security.deployment.pending": {
+		"defaultMessage": "Đang áp dụng trên {active}/{total} phiên bản. Chưa áp dụng trên: {names}. Các phiên bản đó vẫn thực thi cài đặt trước đó."
+	},
+	"security.detail": {
+		"defaultMessage": "Chi tiết"
+	},
+	"security.detected": {
+		"defaultMessage": "Chỉ phát hiện (24 giờ)"
+	},
+	"security.events": {
+		"defaultMessage": "Sự kiện bảo mật"
+	},
+	"security.exception.add": {
+		"defaultMessage": "Thêm ngoại lệ"
+	},
+	"security.exception.parameter": {
+		"defaultMessage": "Tên tham số"
+	},
+	"security.exception.source_ip": {
+		"defaultMessage": "IP hoặc dải IP máy khách"
+	},
+	"security.exception.url": {
+		"defaultMessage": "Đường dẫn URL"
+	},
+	"security.exception.value": {
+		"defaultMessage": "Giá trị ngoại lệ"
+	},
+	"security.exceptions": {
+		"defaultMessage": "Ngoại lệ"
+	},
+	"security.fail-open": {
+		"defaultMessage": "Cho phép yêu cầu khi không thể kiểm tra"
+	},
+	"security.fail-open.badge": {
+		"defaultMessage": "Cho qua khi lỗi"
+	},
+	"security.fail-open.warning": {
+		"defaultMessage": "Khi tác nhân ngừng hoạt động, yêu cầu đến dịch vụ của bạn mà không được kiểm tra. Các cuộc tấn công trong thời gian đó không bị chặn. Hãy tắt tùy chọn này cho máy chủ sản xuất."
+	},
+	"security.frame-options": {
+		"defaultMessage": "Tiêu đề X-Frame-Options"
+	},
+	"security.healthy": {
+		"defaultMessage": "Hoạt động tốt"
+	},
+	"security.host": {
+		"defaultMessage": "Máy chủ"
+	},
+	"security.hosts": {
+		"defaultMessage": "Máy chủ proxy"
+	},
+	"security.incident": {
+		"defaultMessage": "Sự cố"
+	},
+	"security.instance": {
+		"defaultMessage": "Phiên bản"
+	},
+	"security.instances": {
+		"defaultMessage": "Các phiên bản"
+	},
+	"security.ip-allow": {
+		"defaultMessage": "Chỉ cho phép các địa chỉ này"
+	},
+	"security.ip-deny": {
+		"defaultMessage": "Chặn các địa chỉ này"
+	},
+	"security.max-body": {
+		"defaultMessage": "Kích thước yêu cầu tối đa (MB)"
+	},
+	"security.mode": {
+		"defaultMessage": "Chế độ"
+	},
+	"security.mode.detect": {
+		"defaultMessage": "Chỉ phát hiện"
+	},
+	"security.mode.policy": {
+		"defaultMessage": "Theo chính sách"
+	},
+	"security.mode.prevent": {
+		"defaultMessage": "Ngăn chặn"
+	},
+	"security.none": {
+		"defaultMessage": "Chưa có gì để hiển thị"
+	},
+	"security.nosniff": {
+		"defaultMessage": "Gửi X-Content-Type-Options: nosniff"
+	},
+	"security.off": {
+		"defaultMessage": "Tắt"
+	},
+	"security.on": {
+		"defaultMessage": "Bật"
+	},
+	"security.pending-hosts": {
+		"defaultMessage": "{total} máy chủ có cài đặt chưa áp dụng trên mọi phiên bản."
+	},
+	"security.policy": {
+		"defaultMessage": "Chính sách"
+	},
+	"security.policy-name": {
+		"defaultMessage": "Tên chính sách"
+	},
+	"security.policy.default": {
+		"defaultMessage": "Mặc định ({name})"
+	},
+	"security.protect-new": {
+		"defaultMessage": "Tự động bảo vệ máy chủ proxy mới"
+	},
+	"security.protected": {
+		"defaultMessage": "Máy chủ được bảo vệ"
+	},
+	"security.rate-burst": {
+		"defaultMessage": "Đột biến"
+	},
+	"security.rate-limit": {
+		"defaultMessage": "Yêu cầu mỗi giây mỗi máy khách"
+	},
+	"security.referrer-policy": {
+		"defaultMessage": "Tiêu đề Referrer-Policy"
+	},
+	"security.remove": {
+		"defaultMessage": "Xóa"
+	},
+	"security.request": {
+		"defaultMessage": "Yêu cầu"
+	},
+	"security.retention": {
+		"defaultMessage": "Giữ sự kiện trong (ngày)"
+	},
+	"security.revision": {
+		"defaultMessage": "Bản sửa đổi"
+	},
+	"security.save-failed": {
+		"defaultMessage": "Máy chủ đã được lưu nhưng cài đặt bảo mật thì chưa: {error}"
+	},
+	"security.saved-pending": {
+		"defaultMessage": "Đã lưu. Các phiên bản áp dụng thay đổi tường lửa trong vài phút; thẻ Bảo mật cho biết khi nào đã áp dụng."
+	},
+	"security.settings-saved": {
+		"defaultMessage": "Đã lưu cài đặt bảo mật"
+	},
+	"security.source": {
+		"defaultMessage": "Máy khách"
+	},
+	"security.state": {
+		"defaultMessage": "Trạng thái"
+	},
+	"security.time": {
+		"defaultMessage": "Thời gian"
+	},
+	"security.unchanged": {
+		"defaultMessage": "Giữ nguyên"
+	},
+	"security.unhealthy": {
+		"defaultMessage": "Có lỗi"
+	},
+	"security.verify-backend": {
+		"defaultMessage": "Xác minh chứng chỉ TLS của máy chủ phía sau"
+	},
+	"security.waf": {
+		"defaultMessage": "Tường lửa ứng dụng web"
+	},
+	"security.waf.help": {
+		"defaultMessage": "Kiểm tra yêu cầu bằng open-appsec"
+	},
+	"security.waf.unavailable": {
+		"defaultMessage": "Tường lửa ứng dụng web chưa được bật trên bản cài đặt này."
+	},
+	"security.zero-unlimited": {
+		"defaultMessage": "0 nghĩa là không giới hạn."
+	},
 	"setting": {
 		"defaultMessage": "Cài đặt"
 	},

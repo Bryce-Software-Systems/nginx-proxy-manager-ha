@@ -1,0 +1,153 @@
+diff --git a/attachments/nginx/ngx_module/ngx_cp_hook_threads.c b/attachments/nginx/ngx_module/ngx_cp_hook_threads.c
+index 103daad..72d889f 100644
+--- a/attachments/nginx/ngx_module/ngx_cp_hook_threads.c
++++ b/attachments/nginx/ngx_module/ngx_cp_hook_threads.c
+@@ -56,7 +56,7 @@ static const ngx_int_t inspection_irrelevant = INSPECTION_IRRELEVANT;
+ extern struct timeval metric_timeout; ///< Holds per-session metric timeout.
+ 
+ #define MIN_REGISTRATION_DURATION_MSEC 100
+-#define MAX_REGISTRATION_DURATION_MSEC 3200
++#define MAX_REGISTRATION_DURATION_MSEC 100
+ static uint current_registration_duration_msec = MIN_REGISTRATION_DURATION_MSEC;
+ static struct timeval registration_timeout = (struct timeval){0};
+ 
+diff --git a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_module/ngx_cp_hooks.c
+index 49fb401..ba150a8 100644
+--- a/attachments/nginx/ngx_module/ngx_cp_hooks.c
++++ b/attachments/nginx/ngx_module/ngx_cp_hooks.c
+@@ -19,6 +19,7 @@
+ #include <ngx_files.h>
+ #include <ngx_string.h>
+ #include <unistd.h>
++#include <time.h>
+ #include <stdlib.h>
+ #include <stdbool.h>
+ 
+@@ -44,6 +45,17 @@
+ #include "async/ngx_cp_async_body.h"
+ #endif
+ 
++/// Whether this worker process first needed registration less than 15 seconds ago.
++static int
++is_worker_starting(void)
++{
++    static time_t first_seen = 0;
++    struct timespec now;
++    clock_gettime(CLOCK_MONOTONIC, &now);
++    if (first_seen == 0) first_seen = now.tv_sec;
++    return now.tv_sec - first_seen < 15;
++}
++
+ extern ngx_module_t ngx_http_cp_attachment_module; ///< CP Attachment module
+ 
+ static const ngx_int_t not_a_static_resource = NOT_A_STATIC_RESOURCE;
+@@ -593,26 +605,35 @@ ngx_http_cp_req_header_handler_sync(ngx_http_request_t *request)
+     }
+ 
+     if (!get_already_registered() || !isIpcReady()) {
+-        if (is_registration_timeout_reached()) {
+-            write_dbg(DBG_LEVEL_DEBUG, "spawn ngx_http_cp_registration_thread");
+-            reset_registration_timeout();
+-            res = ngx_cp_run_in_thread_timeout(
+-                ngx_http_cp_registration_thread,
+-                (void *)&ctx,
+-                registration_thread_timeout_msec,
+-                "ngx_http_cp_registration_thread"
+-            );
+-        } else {
+-            res = 0;
+-            write_dbg(DBG_LEVEL_DEBUG, "Attachment registration has recently started, wait for timeout");
++        // A worker created by a reload registers on its first request. Hold that request
++        // until registration completes, so reloads neither drop nor skip inspection.
++        int attempts = 0;
++        for (;;) {
++            if (is_registration_timeout_reached()) {
++                write_dbg(DBG_LEVEL_DEBUG, "spawn ngx_http_cp_registration_thread");
++                reset_registration_timeout();
++                ctx.should_return = 0;
++                res = ngx_cp_run_in_thread_timeout(
++                    ngx_http_cp_registration_thread,
++                    (void *)&ctx,
++                    registration_thread_timeout_msec,
++                    "ngx_http_cp_registration_thread"
++                );
++            } else {
++                res = 0;
++            }
++
++            if ((res && !ctx.should_return) || fail_mode_verdict == NGX_OK) break;
++            if (!is_worker_starting() || attempts++ >= 500) break;
++            usleep(10000);
+         }
+ 
+-        if (!res) {
+-            // failed to execute thread task, or it timed out
++        // A registration that did not complete is a failed inspection, never an accepted request.
++        if (!res || ctx.should_return) {
+             session_data_p->verdict = fail_mode_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
+             write_dbg(
+                 DBG_LEVEL_DEBUG,
+-                "registraton thread failed, returning default fail mode verdict. Session id: %d, verdict: %s",
++                "registration did not complete, returning default fail mode verdict. Session id: %d, verdict: %s",
+                 session_data_p->session_id,
+                 session_data_p->verdict == TRAFFIC_VERDICT_ACCEPT ? "accept" : "drop"
+             );
+@@ -620,17 +641,6 @@ ngx_http_cp_req_header_handler_sync(ngx_http_request_t *request)
+ 
+             return fail_mode_verdict == NGX_OK ? NGX_DECLINED : fail_mode_verdict;
+         }
+-
+-        write_dbg(
+-            DBG_LEVEL_DEBUG,
+-            "finished ngx_http_cp_registration_thread successfully. return=%d res=%d",
+-            ctx.should_return,
+-            ctx.res
+-        );
+-        if (ctx.should_return) {
+-            session_data_p->verdict = TRAFFIC_VERDICT_ACCEPT;
+-            return ctx.res == NGX_OK ? NGX_DECLINED : ctx.res;
+-        }
+     }
+ 
+     set_already_registered(1);
+diff --git a/attachments/nginx/ngx_module/ngx_cp_utils.c b/attachments/nginx/ngx_module/ngx_cp_utils.c
+index d82db67..93ce621 100644
+--- a/attachments/nginx/ngx_module/ngx_cp_utils.c
++++ b/attachments/nginx/ngx_module/ngx_cp_utils.c
+@@ -92,8 +92,8 @@ ngx_http_cp_sessions_per_minute_limit sessions_per_minute_limit_info = {
+ 
+ ngx_uint_t  current_config_version = 0;
+ 
+-ngx_int_t fail_mode_verdict = NGX_OK; ///< Fail open verdict incase of a timeout.
+-ngx_int_t fail_mode_hold_verdict = NGX_OK; ///< Fail open verdict incase of a timeout when waiting for wait verdict.
++ngx_int_t fail_mode_verdict = NGX_HTTP_FORBIDDEN; ///< Fail open verdict incase of a timeout.
++ngx_int_t fail_mode_hold_verdict = NGX_HTTP_FORBIDDEN; ///< Fail open verdict incase of a timeout when waiting for wait verdict.
+ ngx_int_t dbg_is_needed = 0; ///< Debug flag.
+ ngx_int_t num_of_connection_attempts = 0; ///< Maximum number of attempted connections.
+ ngx_uint_t fail_open_timeout = 50; ///< Fail open timeout in milliseconds.
+diff --git a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
+index a07b084..301e32e 100644
+--- a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
++++ b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
+@@ -481,7 +481,10 @@ ngx_cp_attachment_init_worker(ngx_cycle_t *cycle)
+ {
+     ngx_core_conf_t *core_main_conf;
+     ngx_cp_attachment_conf_t *attachment_conf;
+-    
++
++    // Cache manager and loader processes run module hooks too, and must not take part
++    if (ngx_process != NGX_PROCESS_WORKER && ngx_process != NGX_PROCESS_SINGLE) return NGX_OK;
++
+     init_global_logging_data();
+ 
+     write_dbg(DBG_LEVEL_INFO, "entering init worker. ngx_exiting=%d", ngx_exiting);
+@@ -546,6 +549,9 @@ ngx_cp_attachment_init_worker(ngx_cycle_t *cycle)
+ static void
+ ngx_cp_attachment_fini_worker(ngx_cycle_t *cycle)
+ {
++    // Cache manager and loader processes run module hooks too, and must not take part
++    if (ngx_process != NGX_PROCESS_WORKER && ngx_process != NGX_PROCESS_SINGLE) return;
++
+     write_dbg(DBG_LEVEL_INFO, "entering fini worker. is_timer_active=%d, ngx_exiting=%d", is_timer_active, ngx_exiting);
+ 
+     // only worker number 0 (always exists since it is worker number 1 is allowed to create

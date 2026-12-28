@@ -1,4 +1,4 @@
-import { Model } from "objection";
+import { Model } from "./base.js";
 import db from "../db.js";
 import { castJsonIfNeed, convertBoolFieldsToInt, convertIntFieldsToBool } from "../lib/helpers.js";
 import Certificate from "./certificate.js";

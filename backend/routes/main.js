@@ -15,6 +15,7 @@ import redirectionHostsRoutes from "./nginx/redirection_hosts.js";
 import streamsRoutes from "./nginx/streams.js";
 import reportsRoutes from "./reports.js";
 import schemaRoutes from "./schema.js";
+import securityRoutes from "./security.js";
 import settingsRoutes from "./settings.js";
 import tokensRoutes from "./tokens.js";
 import usersRoutes from "./users.js";
@@ -50,6 +51,7 @@ router.get("/", async (_, res /*, next*/) => {
 router.use("/schema", schemaRoutes);
 router.use("/tokens", tokensRoutes);
 router.use("/users", usersRoutes);
+router.use("/security", securityRoutes);
 router.use("/audit-log", auditLogRoutes);
 router.use("/logs", logsRoutes);
 router.use("/reports", reportsRoutes);

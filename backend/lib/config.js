@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import NodeRSA from "node-rsa";
 import { global as logger } from "../logger.js";
+import { haEnabled, postgresOptions } from "./ha.js";
 
 const keysFile = "/data/keys.json";
 const mysqlEngine = "mysql2";
@@ -16,6 +17,17 @@ let instance = null;
 // 2. Use config env variables next
 const configure = () => {
 	const filename = `${process.env.NODE_CONFIG_DIR || "./config"}/${process.env.NODE_ENV || "default"}.json`;
+	if (haEnabled) {
+		if (fs.existsSync(filename))
+			throw new Error(
+				"HA requires environment configuration only. Remove JSON configuration or select NODE_ENV=production.",
+			);
+		const database = postgresOptions(process.env);
+		logger.warn("HA enabled. PostgreSQL writer and encrypted state required.");
+		if (!database.ssl) logger.warn("PostgreSQL TLS explicitly disabled");
+		instance = { database };
+		return;
+	}
 	if (fs.existsSync(filename)) {
 		let configData;
 		try {
@@ -118,6 +130,7 @@ const getKeys = () => {
 		logger.debug("Checking for keys file:", keysFile);
 	}
 	if (!fs.existsSync(keysFile)) {
+		if (haEnabled) throw new Error("Shared signing key missing");
 		generateKeys();
 	} else if (process.env.DEBUG) {
 		logger.info("Keys file exists OK");
@@ -239,6 +252,7 @@ const isCI = () => process.env.CI === "true" && process.env.DEBUG === "true";
  */
 const getPublicKey = () => {
 	instance === null && configure();
+	instance.keys ??= getKeys();
 	return instance.keys.pub;
 };
 
@@ -249,6 +263,7 @@ const getPublicKey = () => {
  */
 const getPrivateKey = () => {
 	instance === null && configure();
+	instance.keys ??= getKeys();
 	return instance.keys.key;
 };
 
@@ -268,15 +283,15 @@ const useLetsencryptServer = () => {
 };
 
 export {
-	isCI,
-	configHas,
 	configGet,
-	isSqlite,
-	isMysql,
-	isPostgres,
-	isDebugMode,
+	configHas,
 	getPrivateKey,
 	getPublicKey,
-	useLetsencryptStaging,
+	isCI,
+	isDebugMode,
+	isMysql,
+	isPostgres,
+	isSqlite,
 	useLetsencryptServer,
+	useLetsencryptStaging,
 };

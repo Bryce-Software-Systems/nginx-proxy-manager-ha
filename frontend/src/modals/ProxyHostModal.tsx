@@ -17,11 +17,14 @@ import {
 	SSLOptionsFields,
 } from "src/components";
 import { FormModal } from "src/components/Form";
-import { useProxyHost, useSetProxyHost, useUser } from "src/hooks";
-import { T } from "src/locale";
+import { updateHostSecurity } from "src/api/backend";
+import { SecurityFields } from "src/components/Form";
+import { defaultHostSecurity, useHostSecurity, useProxyHost, useSecurity, useSetProxyHost, useUser } from "src/hooks";
+import { intl, T } from "src/locale";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
+import { securityFromForm, securityToForm } from "src/modules/Security";
 import { validateNumber, validateString } from "src/modules/Validations";
-import { showObjectSuccess } from "src/notifications";
+import { showError, showObjectSuccess, showSuccess } from "src/notifications";
 
 const showProxyHostModal = (id: number | "new") => {
 	EasyModal.show(ProxyHostModal, { id });
@@ -38,15 +41,32 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const isAdmin = currentUser?.roles?.includes("admin");
+	// Available to administrators of HA installations
+	const security = useSecurity();
+	const hostSecurity = useHostSecurity(id, !!security.data);
+	const securityLoading = security.isLoading || (!!security.data && hostSecurity.isLoading);
+	const initialSecurity = securityToForm(hostSecurity.data?.settings ?? defaultHostSecurity());
+
+	// Saved separately from the host, and only when changed so that the global defaults apply to new hosts
+	const saveSecurity = async (hostId: number, values: any) => {
+		if (!security.data || !values || JSON.stringify(values) === JSON.stringify(initialSecurity)) return;
+		try {
+			await updateHostSecurity(hostId, securityFromForm(values));
+			showSuccess(intl.formatMessage({ id: "security.saved-pending" }));
+		} catch (err: any) {
+			showError(intl.formatMessage({ id: "security.save-failed" }, { error: err.message }));
+		}
+	};
 
 	const onSubmit = async (values: any, { setSubmitting }: any) => {
 		if (isSubmitting) return;
 		setIsSubmitting(true);
 		setErrorMsg(null);
 
-		const { ...payload } = {
+		const { security: securityValues, ...fields } = values;
+		const payload = {
 			id: id === "new" ? undefined : id,
-			...values,
+			...fields,
 		};
 		payload.locations = (values.locations || []).filter((location: any) => location.path?.trim() !== "");
 
@@ -61,7 +81,8 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 
 		setProxyHost(payload, {
 			onError: (err: any) => setErrorMsg(<T id={err.message} />),
-			onSuccess: () => {
+			onSuccess: async (host: any) => {
+				await saveSecurity(host.id, securityValues);
 				showObjectSuccess("proxy-host", "saved");
 				remove();
 			},
@@ -74,17 +95,17 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 
 	return (
 		<>
-			{(isLoading || userIsLoading || ((error || userError) && (!data || !currentUser))) && (
+			{(isLoading || userIsLoading || securityLoading || ((error || userError) && (!data || !currentUser))) && (
 				<Modal show={visible} onHide={remove}>
 					{!isLoading && (error || userError) && (
 						<Alert variant="danger" className="m-3">
 							{error?.message || userError?.message || "Unknown error"}
 						</Alert>
 					)}
-					{(isLoading || userIsLoading) && <Loading noLogo />}
+					{(isLoading || userIsLoading || securityLoading) && <Loading noLogo />}
 				</Modal>
 			)}
-			{!isLoading && !userIsLoading && data && currentUser && (
+			{!isLoading && !userIsLoading && !securityLoading && data && currentUser && (
 				<FormModal
 					show={visible}
 					onHide={remove}
@@ -112,6 +133,8 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 							// Advanced tab
 							advancedConfig: data?.advancedConfig || "",
 							meta: data?.meta || {},
+							// Security tab
+							...(security.data ? { security: initialSecurity } : {}),
 						} as any
 					}
 					onSubmit={onSubmit}
@@ -165,6 +188,20 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 													<T id="column.ssl" />
 												</a>
 											</li>
+											{security.data && (
+												<li className="nav-item" role="presentation">
+													<a
+														href="#tab-security"
+														className="nav-link"
+														data-bs-toggle="tab"
+														aria-selected="false"
+														tabIndex={-1}
+														role="tab"
+													>
+														<T id="security" />
+													</a>
+												</li>
+											)}
 											{isAdmin && (
 												<li className="nav-item ms-auto" role="presentation">
 													<a
@@ -373,6 +410,15 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 												/>
 												<SSLOptionsFields color="bg-lime" forProxyHost={true} />
 											</div>
+											{security.data && (
+												<div className="tab-pane" id="tab-security" role="tabpanel">
+													<SecurityFields
+														global={security.data}
+														current={hostSecurity.data}
+														hostId={id}
+													/>
+												</div>
+											)}
 											{isAdmin && (
 												<div className="tab-pane" id="tab-advanced" role="tabpanel">
 													<NginxConfigField />

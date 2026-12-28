@@ -1,3 +1,4 @@
+import { haEnabled } from "../lib/ha.js";
 import fs from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
@@ -44,7 +45,7 @@ const internalNginx = {
 				return internalNginx.generateConfig(host_type, host).then(
 					() => true,
 					(err) => {
-						if (!err.unsafeNginxValue) {
+						if (haEnabled || !err.unsafeNginxValue) {
 							throw err;
 						}
 						// Nothing was written. Report it on the host like a failed nginx test.
@@ -80,6 +81,7 @@ const internalNginx = {
 						});
 					})
 					.catch((err) => {
+						if (haEnabled) throw err;
 						// Remove the error_log line because it's a docker-ism false positive that doesn't need to be reported.
 						// It will always look like this:
 						//   nginx: [alert] could not open error log file: open() "/var/log/nginx/error.log" failed (6: No such device or address)
@@ -137,6 +139,7 @@ const internalNginx = {
 	 * @returns {Promise}
 	 */
 	reload: () => {
+		if (haEnabled) return internalNginx.test();
 		return internalNginx.test().then(() => {
 			logger.info("Reloading Nginx");
 			return utils.execFile("/usr/sbin/nginx", ["-s", "reload"]);

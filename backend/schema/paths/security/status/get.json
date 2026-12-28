@@ -1,0 +1,204 @@
+{
+	"operationId": "getSecurityStatus",
+	"summary": "Protection, instance and threat status (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"appsec",
+							"protection",
+							"nodes",
+							"events",
+							"hosts"
+						],
+						"properties": {
+							"appsec": {
+								"type": "boolean"
+							},
+							"protection": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"protected",
+									"fail_open",
+									"fail_closed",
+									"bypassed"
+								],
+								"properties": {
+									"protected": {
+										"type": "integer",
+										"minimum": 0
+									},
+									"fail_open": {
+										"type": "array",
+										"items": {
+											"type": "integer",
+											"minimum": 0
+										}
+									},
+									"fail_closed": {
+										"type": "integer",
+										"minimum": 0
+									},
+									"bypassed": {
+										"type": "boolean"
+									}
+								}
+							},
+							"nodes": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"name",
+										"kind",
+										"revision",
+										"healthy",
+										"detail",
+										"seconds_since_seen"
+									],
+									"properties": {
+										"name": {
+											"type": "string"
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"npm",
+												"appsec"
+											]
+										},
+										"revision": {
+											"type": "string"
+										},
+										"healthy": {
+											"type": "boolean"
+										},
+										"detail": {
+											"type": "string"
+										},
+										"seconds_since_seen": {
+											"type": "integer"
+										}
+									}
+								}
+							},
+							"events": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"host",
+										"action",
+										"total"
+									],
+									"properties": {
+										"host": {
+											"type": "string"
+										},
+										"action": {
+											"type": "string"
+										},
+										"total": {
+											"type": "integer",
+											"minimum": 0
+										}
+									}
+								}
+							},
+							"hosts": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"id",
+										"domain_names",
+										"enabled",
+										"protected",
+										"mode",
+										"policy",
+										"fail_open",
+										"exceptions",
+										"deployment"
+									],
+									"properties": {
+										"id": {
+											"type": "integer",
+											"minimum": 0
+										},
+										"domain_names": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										},
+										"enabled": {
+											"type": "boolean"
+										},
+										"protected": {
+											"type": "boolean"
+										},
+										"mode": {
+											"type": "string"
+										},
+										"policy": {
+											"type": "string"
+										},
+										"fail_open": {
+											"type": "boolean"
+										},
+										"exceptions": {
+											"type": "integer",
+											"minimum": 0
+										},
+										"deployment": {
+											"type": "object",
+											"additionalProperties": false,
+											"required": [
+												"replicas",
+												"active",
+												"pending"
+											],
+											"properties": {
+												"replicas": {
+													"type": "integer"
+												},
+												"active": {
+													"type": "integer"
+												},
+												"pending": {
+													"type": "array",
+													"items": {
+														"type": "string"
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

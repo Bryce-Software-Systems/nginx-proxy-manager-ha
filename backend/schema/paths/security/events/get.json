@@ -1,0 +1,84 @@
+{
+	"operationId": "getSecurityEvents",
+	"summary": "Recent security events (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"time",
+								"node",
+								"host",
+								"action",
+								"incident",
+								"severity",
+								"source_ip",
+								"method",
+								"path",
+								"matched",
+								"id",
+								"count"
+							],
+							"properties": {
+								"time": {
+									"type": "string"
+								},
+								"node": {
+									"type": "string"
+								},
+								"host": {
+									"type": "string"
+								},
+								"action": {
+									"type": "string"
+								},
+								"incident": {
+									"type": "string"
+								},
+								"severity": {
+									"type": "string"
+								},
+								"source_ip": {
+									"type": "string"
+								},
+								"method": {
+									"type": "string"
+								},
+								"path": {
+									"type": "string"
+								},
+								"matched": {
+									"type": "string"
+								},
+								"id": {
+									"type": "integer",
+									"minimum": 0
+								},
+								"count": {
+									"type": "integer",
+									"minimum": 0
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

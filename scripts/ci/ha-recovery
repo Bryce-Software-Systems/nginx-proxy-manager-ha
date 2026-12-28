@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Isolated PostgreSQL 15 primary promotion with three real API processes.
+set -euo pipefail
+net="npm-promote-$(openssl rand -hex 6)"
+owner=$(openssl rand -hex 24)
+runtime=$(openssl rand -hex 24)
+docker network create --internal "$net" > /dev/null
+cleanup() {
+	docker rm -fv "$net"-{1,2,3,primary,standby} > /dev/null 2>&1 || true
+	docker network rm "$net" > /dev/null
+}
+trap cleanup EXIT
+common=(--network "$net" -v "$PWD/backend:/app:ro" -w /app --tmpfs /data -e NODE_ENV=production -e DB_POSTGRES_HOST=writer -e DB_POSTGRES_NAME=npm -e DB_POSTGRES_SSL=false -e NPM_HA_ENABLED=true)
+for i in 1 2 3; do
+	docker create --name "$net-$i" "${common[@]}" -e DB_POSTGRES_USER=runtime -e DB_POSTGRES_PASSWORD="$runtime" node:24-bookworm-slim node index.js > /dev/null
+done
+docker start "$net"-{1,2,3}
+probe() {
+	docker exec "$net-$1" node -e "fetch('http://localhost:3000/').then(async r=>{if(r.status!==$2 || ($2===200 && !(await r.json()).setup))process.exit(1)}).catch(()=>process.exit(1))"
+}
+for i in 1 2 3; do
+	for j in {1..30}; do
+		if docker logs "$net-$i" 2>&1 | grep -q 'startup blocked'; then break; fi
+		sleep 1
+	done
+	docker logs "$net-$i" 2>&1 | grep 'startup blocked' | head -1
+done
+docker run -d --network "$net" --network-alias writer --name "$net-primary" -e POSTGRES_PASSWORD="$owner" -e POSTGRES_DB=npm postgres:15 > /dev/null
+for j in {1..60}; do
+	if docker exec "$net-primary" pg_isready -h 127.0.0.1 -U postgres > /dev/null; then break; fi
+	sleep 1
+done
+sql() { docker exec "$net-$1" psql -v ON_ERROR_STOP=1 -U postgres -d npm -Atc "$2"; }
+sql primary "create role migrator login password '$owner'; alter database npm owner to migrator; create role runtime login password '$runtime'"
+docker run --rm "${common[@]}" -e DB_POSTGRES_USER=migrator -e DB_POSTGRES_PASSWORD="$owner" -e INITIAL_ADMIN_EMAIL=admin@example.invalid -e INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 24)" node:24-bookworm-slim node scripts/ha-migrate.js
+sql primary "grant usage on schema npm_ha to runtime; grant select on all tables in schema public,npm_ha to runtime"
+ready() {
+	for i in 1 2 3; do
+		for j in {1..60}; do
+			if probe "$i" 200; then break; fi
+			sleep 1
+		done
+		probe "$i" 200
+		docker exec "$net-$i" node -e 'fetch("http://localhost:3000/users",{method:"POST"}).then(r=>{if(r.status!==503)process.exit(1)})'
+	done
+}
+ready
+identity=$(sql primary 'select cluster_id from npm_ha.cluster')
+[[ $(sql primary 'select count(*) from "user"') == 1 ]]
+[[ $(sql primary 'select count(*) from setting') == 1 ]]
+echo "Three replicas ready with one bootstrap"
+docker exec "$net-primary" bash -ec 'echo "host replication postgres all scram-sha-256" >> "$PGDATA/pg_hba.conf"'
+sql primary 'select pg_reload_conf()'
+docker run -d --network "$net" --name "$net-standby" -e PGPASSWORD="$owner" postgres:15 bash -ec '
+ chown postgres "$PGDATA"
+ chmod 700 "$PGDATA"
+ gosu postgres pg_basebackup -c fast -h writer -U postgres -D "$PGDATA" -R -X stream
+ exec gosu postgres postgres -D "$PGDATA"' > /dev/null
+for j in {1..90}; do
+	if [[ $(sql standby 'select pg_is_in_recovery()' 2> /dev/null) == t ]]; then break; fi
+	sleep 1
+done
+[[ $(sql standby 'select pg_is_in_recovery()') == t ]]
+docker stop "$net-primary"
+for i in 1 2 3; do probe "$i" 503; done
+docker network disconnect "$net" "$net-standby"
+docker network connect --alias writer "$net" "$net-standby"
+for i in 1 2 3; do probe "$i" 503; done
+sql standby 'select pg_promote(true,30)'
+ready
+[[ $(sql standby 'select cluster_id from npm_ha.cluster') == "$identity" ]]
+echo "API recovered after isolated writer promotion"
