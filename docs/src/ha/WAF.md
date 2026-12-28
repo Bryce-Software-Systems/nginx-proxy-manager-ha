@@ -84,6 +84,10 @@ injection attempts, each marked so the backend log showed what arrived. No attac
 - Every agent process killed with SIGSEGV five times while 8 parallel clients sent requests: of 20,644 requests sent
   after the kill returned, none reached the backend. No injection attempt reached it in any cycle.
 
+- The whole agent service restarted, which also happens when its sidecar or smartsync process dies: requests were
+  refused while it was down, and it recovered in about 35 seconds. Before the agent's install directory was cleared at
+  each start, such a restart left every protected host refused until the container was replaced.
+
 A hung but running agent, and a crash while a large request body is still uploading, were not tested.
 
 A refused request has its connection closed without an HTTP response. The container's own health check only watches

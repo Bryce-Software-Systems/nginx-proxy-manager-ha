@@ -28,6 +28,10 @@ for process in /proc/[0-9]*; do
 	esac
 done
 
+# Every start is a fresh install. State left by a previous run stops the inspection service from being registered,
+# which leaves protected hosts refused until the container is replaced.
+[ ! -d /etc/cp ] || find /etc/cp -mindepth 1 -delete
+
 # Left in shared memory by a previous agent: Nginx workers must register with this one
 # A previous run's record of a loaded policy must not count for this one
 rm -f "$status"
