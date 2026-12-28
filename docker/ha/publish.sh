@@ -13,6 +13,9 @@ esac
 cd "$(git rev-parse --show-toplevel)"
 sha=$(git rev-parse HEAD)
 tag=$NEXUS_IMAGE:sha-$sha
+upstream_commit=$(git show "$sha:scripts/upstream/baseline" | sed -n 's/^UPSTREAM_COMMIT=//p')
+upstream_version=$(git show "$sha:scripts/upstream/baseline" | sed -n 's/^UPSTREAM_VERSION=//p')
+[[ -n $upstream_commit && -n $upstream_version ]] || { echo "Missing upstream baseline" >&2; exit 1; }
 source=$(mktemp -d)
 trap 'rm -rf -- "$source"' EXIT
 git archive HEAD | tar -x -C "$source"
@@ -22,7 +25,8 @@ docker run --rm -v "$source/frontend:/app/frontend" -w /app/frontend \
 DOCKER_BUILDKIT=1 docker build --pull --platform linux/amd64 -f "$source/docker/Dockerfile" \
   --build-arg TARGETPLATFORM=linux/amd64 --build-arg BUILD_COMMIT="$sha" \
   --build-arg BUILD_VERSION="sha-$sha" --build-arg BUILD_DATE="$(date -u +%FT%TZ)" \
-  --label "org.opencontainers.image.revision=$sha" -t "$tag" "$source"
+  --label "org.opencontainers.image.revision=$sha" \
+  --label "io.npm-ha.upstream.commit=$upstream_commit" --label "io.npm-ha.upstream.version=$upstream_version" -t "$tag" "$source"
 if [[ $push != true ]]; then
   echo "Built $tag. Not pushed."
   exit 0

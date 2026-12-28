@@ -1,0 +1,37 @@
+# Upstream files modified by the fork. verify.sh fails when this list and the tree disagree.
+# path	reason
+.github/PULL_REQUEST_TEMPLATE.md	Fork checklist without upstream's CI bot requirements
+AGENTS.md	Fork delivery rules: no CI gates, HA focus, owner-approved publishing
+README.md	Identifies the fork and links its deployment guide
+backend/app.js	Mounts the HA management fence and database-backed ACME challenge
+backend/db.js	TLS connection options and transaction scope for coordinated writes
+backend/index.js	HA startup: waits for PostgreSQL and reconciles revisions
+backend/internal/certificate.js	Coordinates ACME orders and keeps provider credentials private
+backend/internal/nginx.js	A failed HA change is rolled back as a whole instead of per host
+backend/internal/setting.js	Lets HA roll back a failed default-site change
+backend/lib/config.js	HA requires environment configuration and PostgreSQL
+backend/models/access_list.js	Uses the shared base model that binds queries to the HA transaction
+backend/models/access_list_auth.js	Shared base model
+backend/models/access_list_client.js	Shared base model
+backend/models/audit-log.js	Shared base model
+backend/models/auth.js	Shared base model
+backend/models/certificate.js	Shared base model
+backend/models/dead_host.js	Shared base model
+backend/models/now_helper.js	Shared base model
+backend/models/proxy_host.js	Shared base model
+backend/models/redirection_host.js	Shared base model
+backend/models/setting.js	Shared base model
+backend/models/stream.js	Shared base model
+backend/models/user.js	Shared base model
+backend/models/user_permission.js	Shared base model
+backend/package.json	js-yaml for WAF policy; test runner discovers files
+backend/routes/main.js	Mounts /api/appsec
+backend/schema/swagger.json	Declares the /api/appsec endpoints
+backend/setup.js	Idempotent bootstrap inside the migration transaction; secret files
+docker/Dockerfile	Builds and ships the patched open-appsec attachment module
+docker/rootfs/etc/s6-overlay/s6-rc.d/backend/run	HA backend runs unprivileged without a restart loop
+docker/rootfs/etc/s6-overlay/s6-rc.d/nginx/run	HA nginx runs the generated configuration
+docker/rootfs/etc/s6-overlay/s6-rc.d/prepare/00-all.sh	Runs the HA and open-appsec prepare steps
+docker/rootfs/etc/s6-overlay/s6-rc.d/prepare/60-secrets.sh	Keeps secrets out of child environments in HA
+docker/rootfs/usr/bin/check-health	HA liveness does not depend on the database
+docs/src/guide/index.md	Removes upstream's CI and preview wording

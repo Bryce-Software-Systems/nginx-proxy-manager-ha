@@ -1,0 +1,4 @@
+# Upstream code contained in this tree. Updated by sync.sh; recorded in every release image.
+UPSTREAM_BRANCH=v2
+UPSTREAM_COMMIT=04832b3f30fecdcf1d866deab894a8c0936831b7
+UPSTREAM_VERSION=2.17.1
