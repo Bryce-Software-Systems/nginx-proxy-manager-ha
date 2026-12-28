@@ -1,4 +1,4 @@
-# Nginx Proxy Manager HA on a three-node Swarm
+# Nginx Proxy Manager HA deployment
 
 Development build. Use a staging database and a staging CA first. PostgreSQL holds the application tables and the
 encrypted files. Each task uses private tmpfs, so there are no persistent application volumes.

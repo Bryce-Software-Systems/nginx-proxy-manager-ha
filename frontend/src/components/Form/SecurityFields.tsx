@@ -239,10 +239,10 @@ export function SecurityFields({ global, current, hostId }: Props) {
 				/>
 				<Toggle name="security.verifyBackendTls" label="security.verify-backend" />
 				<Input name="security.clientCa" label="security.client-ca" rows={3} />
+				<div className="text-secondary small mt-2">
+					<T id="security.zero-unlimited" />
+				</div>
 			</details>
-			<div className="text-secondary small mt-2">
-				<T id="security.zero-unlimited" />
-			</div>
 		</>
 	);
 }

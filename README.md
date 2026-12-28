@@ -1,8 +1,11 @@
 # Nginx Proxy Manager HA
 
-**Development build** · [Three-node Swarm and Portainer setup](docker/ha/README.md) · [Implementation checklist](docs/src/ha/ROADMAP.md)
+**Development build** · [Swarm and Compose setup](docker/ha/README.md) · [Implementation checklist](docs/src/ha/ROADMAP.md)
 
-The HA fork uses PostgreSQL 15 and private task storage. The upstream quick-start image below is for standalone use.
+The HA fork keeps all persistent state in PostgreSQL 15. One image holds Nginx Proxy Manager, OpenResty and the
+open-appsec [web application firewall](docs/src/ha/WAF.md), enabled per proxy host on its Security tab. It runs as
+independent Docker hosts with Compose or as a Swarm stack. The firewall agent needs outbound HTTPS to the open-appsec
+cloud to start and to apply policy changes. The upstream quick-start image below is for standalone use.
 
 <p align="center">
 	<img src="https://nginxproxymanager.com/github.png">

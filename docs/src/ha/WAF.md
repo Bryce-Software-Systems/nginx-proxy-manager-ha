@@ -34,9 +34,9 @@ account or token is used. The agent is not patched. The owner accepted this depe
 | --- | --- |
 | Cloud lost while running | Enforcement of the loaded policy continued (watched for over 5 minutes) |
 | Enabling protection for a new host during an outage | Takes effect: the loaded default rule applies to it |
-| Changing mode, confidence or exceptions during an outage | **Not applied.** Saved and shown as pending, retried until it applies |
+| Changing mode, confidence or exceptions during an outage | **Not applied.** Saved and shown as pending. The previous settings stay enforced |
 | Cold start or container replacement during an outage | No policy loads. Protected hosts are refused and traffic health fails |
-| Cloud returns | Automatic. A cold-started instance became healthy after about 5 minutes |
+| Cloud returns | Automatic. A cold-started instance became healthy, and a queued change applied, after about 4 to 10 minutes |
 
 The agent reports that it must reach the service at least every 45 days. Outages of hours or days were not tested.
 Consequences: keep at least one long-running instance during a vendor outage, and do not replace all instances at once
@@ -55,6 +55,16 @@ Captured with a TLS interceptor during startup and test traffic. The only extern
 
 This is one capture of one version, not a guarantee. NPM configuration, certificates, credentials and policies are
 stored in PostgreSQL only; the cloud is never their source.
+
+## Wanted and applied settings
+
+Saving a setting does not put it in force; each instance's agent has to apply it. Each replica reports which host
+settings its agent has actually applied. The Security tab and page show, per host, how many instances apply what is
+saved and name those that do not, which keep enforcing their previous settings. An instance that stopped reporting counts
+as not applied until it is forgotten after a day. `/health/policy` on port 8089 is 503 while an instance is behind. It is
+not part of `/health/traffic`: withdrawing every instance because a change is pending during a vendor outage would take
+all sites down. Saving a **stricter** setting therefore leaves the old one in force until applied; check the status
+before relying on it.
 
 ## Failure behaviour
 
@@ -75,15 +85,28 @@ masked), matched location and parameter name, and a count are stored. The path i
 is configured not to log query strings, headers or bodies with it. The agent's own log files in tmpfs contain matched
 samples. Its upstream log forwarder, which copied them to the container log, is unregistered.
 
+## Client addresses
+
+No forwarding header is trusted unless `NPM_TRUSTED_PROXIES` names the proxy that sends it
+([deployment](../../../docker/ha/README.md)). Rate limits, address lists, access lists, WAF exceptions and events use
+that address.
+
 ## Limitations
 
-- A policy change takes from seconds to about two minutes to apply. There is no dry run: applying it is the validation.
+- A policy change takes from seconds to several minutes to apply. There is no dry run: applying it is the validation.
 - Exceptions match exactly. A URL exception for `/upload` does not cover `/upload/x`.
 - Rate and connection limits are Nginx's, per instance. open-appsec rate limiting needs Redis and is rejected.
 - Geographic restrictions and IP reputation feeds are not implemented.
 - Redirection hosts, 404 hosts and streams are not inspected. The management interface is exempt.
-- Learning components upload on a fixed 120-minute cycle, so the current window is lost with the container.
+- Learning data is uploaded on open-appsec's own schedule. What it has not uploaded yet is lost with the container.
+  Uploaded data was read back by a replacement container; its effect on later decisions was not measured.
 - The advanced ML model has its own licence, which has not been reviewed. It is not bundled.
+
+## Sizing
+
+One instance limited to 2 CPUs and 2 GiB, inspecting about 850 requests per second for 25 minutes, used up to 360 MiB
+and saturated both CPUs, with a stable process count and no restart. Idle it used about 230 MiB. That is one synthetic
+run on a shared VM: measure your own traffic. Logs sit on tmpfs and rotate by size every five minutes.
 
 ## Components and licences
 
