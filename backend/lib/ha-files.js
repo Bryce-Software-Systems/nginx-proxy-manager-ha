@@ -3,7 +3,9 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } fr
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { appsecEnabled } from "./ha.js";
 import { open, protect, protectedFields, seal, unlock } from "./ha-crypto.js";
+import { bypassesInspection, instanceConf } from "./ha-nginx.js";
 
 const base = "/data/.ha";
 const directories = ["nginx", "access", "custom_ssl", "letsencrypt"];
@@ -167,10 +169,11 @@ export async function validate(dir) {
 			!text.includes("include conf.d/include/letsencrypt-acme-challenge.conf;")
 		)
 			text = text.replace(/^server \{/m, "server {\n  include conf.d/include/letsencrypt-acme-challenge.conf;");
+		if (appsecEnabled && bypassesInspection(text)) throw new Error("Configuration would bypass WAF inspection");
 		fs.writeFileSync(file, text, { mode: 0o600 });
 	}
 	fs.symlinkSync("/etc/nginx/conf.d", dir + "/conf.d");
 	const conf = fs.readFileSync("/etc/nginx/nginx.conf", "utf8").replaceAll("/data/nginx/", dir + "/compiled/");
-	fs.writeFileSync(dir + "/nginx.conf", conf, { mode: 0o600 });
+	fs.writeFileSync(dir + "/nginx.conf", instanceConf(conf, appsecEnabled, process.env.NPM_REAL_IP_HEADER), { mode: 0o600 });
 	await run("/usr/sbin/nginx", ["-t", "-p", "/etc/nginx/", "-c", dir + "/nginx.conf"]);
 }

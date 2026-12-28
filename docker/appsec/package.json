@@ -1,0 +1,9 @@
+{
+	"name": "npm-appsec-sidecar",
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"js-yaml": "5.6.1",
+		"pg": "8.23.1"
+	}
+}

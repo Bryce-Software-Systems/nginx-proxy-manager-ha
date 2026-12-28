@@ -4,9 +4,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import db, { transactionScope } from "../db.js";
 import { global as logger } from "../logger.js";
 import errs from "./error.js";
+import { appsecEnabled } from "./ha.js";
+import { forgetNodes, heartbeat } from "./ha-appsec.js";
 import { open, seal, unlock } from "./ha-crypto.js";
 import { capture, discard, point, stage, validate } from "./ha-files.js";
+import { bypassesInspection } from "./ha-nginx.js";
 import { checkWriter, verifySchema } from "./ha-schema.js";
+import { createReporter } from "./ha-status.js";
 
 let identity;
 let revision = 0n;
@@ -179,7 +183,9 @@ async function mutate(fn, scheduled = false) {
 
 export function reconcile(renew) {
 	let checkAt = 0;
+	const report = createReporter({ db, heartbeat, forgetNodes });
 	async function poll() {
+		let problem = "";
 		try {
 			await serial(async () => {
 				if (stopping || (await checkWriter()) !== identity) return;
@@ -190,8 +196,10 @@ export function reconcile(renew) {
 				}
 			});
 		} catch (err) {
-			logger.warn(`HA writer or candidate unavailable (${err.code || err.name}). Retaining active generation.`);
+			problem = err.code || err.name;
+			logger.warn(`HA writer or candidate unavailable (${problem}). Retaining active generation.`);
 		}
+		await report(revision, problem);
 		if (!stopping) timer = setTimeout(poll, 2000);
 	}
 	timer = setTimeout(poll, 2000);
@@ -217,6 +225,11 @@ export async function management(req, res, next) {
 		if (["GET", "HEAD", "OPTIONS"].includes(req.method) || (req.method === "POST" && req.path === "/tokens"))
 			return next();
 
+		if (appsecEnabled && bypassesInspection(JSON.stringify(req.body ?? {})))
+			return res.status(400).json({
+				error: { code: 400, message: "Directives that disable WAF inspection are not allowed" },
+			});
+
 		// Express finishes the upstream route before the commit. Hold its response
 		// until the SQL changes and the validated encrypted snapshot are durable.
 		if (pending >= 32) throw failed;
@@ -227,7 +240,7 @@ export async function management(req, res, next) {
 				() =>
 					new Promise((resolve, reject) => {
 						if (res.destroyed || stopping) return reject(failed);
-						res.end = function (...args) {
+						res.end = (...args) => {
 							send = () => end.apply(res, args);
 							if (res.statusCode >= 400) reject(failed);
 							else resolve();

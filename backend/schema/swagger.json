@@ -21,6 +21,10 @@
 			"description": "Endpoints that do not require authentication"
 		},
 		{
+			"name": "appsec",
+			"description": "Endpoints related to the open-appsec web application firewall (HA only)"
+		},
+		{
 			"name": "audit-log",
 			"description": "Endpoints related to Audit Logs"
 		},
@@ -70,6 +74,19 @@
 		}
 	],
 	"paths": {
+		"/appsec/policy": {
+			"get": {
+				"$ref": "./paths/appsec/policy/get.json"
+			},
+			"put": {
+				"$ref": "./paths/appsec/policy/put.json"
+			}
+		},
+		"/appsec/status": {
+			"get": {
+				"$ref": "./paths/appsec/status/get.json"
+			}
+		},
 		"/": {
 			"get": {
 				"$ref": "./paths/get.json"

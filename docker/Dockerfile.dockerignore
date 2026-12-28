@@ -10,3 +10,5 @@ backend/*.log
 !docker/scripts/install-s6
 !frontend/dist/
 !frontend/dist/**
+!docker/openappsec/
+!docker/openappsec/**

@@ -1,0 +1,5 @@
+**
+!backend/appsec/**
+!backend/lib/ha.js
+!backend/lib/ha-crypto.js
+!docker/appsec/**

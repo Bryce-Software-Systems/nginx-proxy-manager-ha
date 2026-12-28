@@ -5,6 +5,19 @@
 
 ARG BASE_IMAGE=nginxproxymanager/nginx-full:certbot-node
 FROM nginxproxymanager/testca AS testca
+
+# open-appsec attachment module, built from source for the bundled nginx. It is only loaded when NPM_APPSEC=true.
+FROM $BASE_IMAGE AS appsec-module
+ARG OPENRESTY_SHA256=71d49935bdc186dafc1f4b0a8ba44dba1bf4abc8ca52d4621f2039ec8fdcc95f
+ARG ATTACHMENT_REF=4c88f6389e301fd1958b0448f0e0ce01888a20c5
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends cmake g++ make pkg-config libbrotli-dev libpcre2-dev zlib1g-dev libssl-dev
+COPY docker/openappsec/build-module.sh /tmp/build-module.sh
+COPY docker/openappsec/attachment-fail-closed.patch /tmp/fail-closed.patch
+RUN --mount=type=secret,id=build_ca \
+	if [ -s /run/secrets/build_ca ]; then export CURL_CA_BUNDLE=/run/secrets/build_ca; fi; \
+	bash /tmp/build-module.sh
+
 FROM $BASE_IMAGE
 
 ARG TARGETPLATFORM
@@ -42,6 +55,9 @@ EXPOSE 80 81 443
 COPY backend       /app
 COPY frontend/dist /app/frontend
 COPY docker/rootfs /
+
+COPY --from=appsec-module /out/modules/ /usr/lib/nginx/modules/
+COPY --from=appsec-module /out/lib/ /usr/lib/
 
 # Copy test CA cert for use in container and add to trusted certs from a self-signed CA
 COPY --from=testca /home/step/certs/root_ca.crt /etc/ssl/certs/NginxProxyManager.crt
