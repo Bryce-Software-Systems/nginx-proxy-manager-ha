@@ -117,14 +117,22 @@ test("generates directives and switches inspection per host", (t) => {
 });
 
 test("instance configuration keeps inspection off except where enabled", () => {
-	const base = "events {\n}\nhttp {\n\treal_ip_header X-Real-IP;\n}\n";
+	const base = "events {\n}\nhttp {\n\tset_real_ip_from 10.0.0.0/8; # local\n\treal_ip_header X-Real-IP;\n}\n";
 	const plain = instanceConf(base, false);
 	assert.ok(!plain.includes("cp-nano") && plain.includes("127.0.0.2:8091"));
 	const waf = instanceConf(base, true, undefined, "/x/security.http");
 	assert.ok(waf.includes("cp-nano-nginx-attachment off;") && waf.includes("include /x/security.http;"));
 	assert.ok(waf.includes(`server_name ${canaryHost};`) && waf.includes("127.0.0.3:80"));
-	assert.ok(instanceConf(base, false, "CF-Connecting-IP").includes("real_ip_header CF-Connecting-IP;"));
-	assert.throws(() => instanceConf(base, false, "a; include /x"));
+	assert.ok(!plain.includes("set_real_ip_from") && plain.includes("more_clear_input_headers X-Forwarded-For"));
+	const proxied = instanceConf(base, false, { header: "CF-Connecting-IP", proxies: "172.20.0.0/16, cdn" });
+	assert.ok(proxied.includes("set_real_ip_from 172.20.0.0/16;") && !proxied.includes("10.0.0.0/8"));
+	assert.ok(proxied.includes("real_ip_header CF-Connecting-IP;") && !proxied.includes("more_clear_input_headers"));
+	for (const client of [
+		{ header: "CF-Connecting-IP" },
+		{ header: "a; include /x", proxies: "cdn" },
+		{ proxies: "0.0.0.0/0; include /x" },
+	])
+		assert.throws(() => instanceConf(base, false, client));
 	assert.throws(() => instanceConf("events {}", true));
 	assert.ok(bypassesInspection('"cp-nano-nginx-attachment" off;'));
 	assert.ok(!bypassesInspection("proxy_set_header Host $host;"));

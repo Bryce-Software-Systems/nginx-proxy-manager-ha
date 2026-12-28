@@ -218,7 +218,12 @@ Point load balancers at `http://<host>:8089/health/traffic`. Other checks: `/hea
 `replication` and `upstreams`. Traffic health does not depend on the database. Publish ports 81 and 8089 only on private
 addresses (`NPM_ADMIN_BIND`, `NPM_HEALTH_BIND`).
 
+**Client addresses.** In HA mode no forwarding header is trusted by default, and incoming `X-Forwarded-For` and
+`X-Real-IP` are removed. Behind a proxy or load balancer, set `NPM_TRUSTED_PROXIES` to its address ranges (`cdn` adds
+the Cloudflare and CloudFront lists). Upstream NPM trusts every private network instead.
+
 For Cloudflare Tunnel, put the tunnel token in `secrets/tunnel_token`, set `NPM_REAL_IP_HEADER=CF-Connecting-IP` and
+`NPM_TRUSTED_PROXIES` to the subnet of the Compose network the connector is on (`docker network inspect`), and
 start with `--profile tunnel`. Run the same tunnel on several hosts for replicas. Each connector stops while its own
-instance fails traffic health. Without the header setting, clients can forge their address with `X-Real-IP`.
+instance fails traffic health. The connector stops while its instance is unhealthy.
 

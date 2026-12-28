@@ -22,7 +22,9 @@ services:
       NODE_ENV: production
       NPM_APPSEC: "true"
       NPM_NODE_NAME: "${NPM_NODE_NAME:?Set a unique name for this host}"
-      # Set to CF-Connecting-IP when all traffic arrives through a Cloudflare Tunnel
+      # Forwarding headers are believed only from these proxies, comma separated CIDRs (or "cdn"). Empty: none.
+      NPM_TRUSTED_PROXIES: "${NPM_TRUSTED_PROXIES:-}"
+      # The header those proxies put the client address in, for example CF-Connecting-IP for a tunnel
       NPM_REAL_IP_HEADER: "${NPM_REAL_IP_HEADER:-}"
       # Set to 1 to issue certificates from the Let's Encrypt staging CA
       LE_STAGING: "${LE_STAGING:-}"
