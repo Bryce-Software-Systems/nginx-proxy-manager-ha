@@ -72,6 +72,18 @@ The attachment module is built from source with `docker/openappsec/attachment-fa
 requests while the module has no configuration or cannot register with the agent. The agent's fail-open setting is off,
 and registrations are accepted only after a policy has loaded.
 
+**Agent crash, tested in one container.** A protected host was probed continuously with benign requests and SQL
+injection attempts, each marked so the backend log showed what arrived. No attack reached the backend in either case.
+
+- Inspection processes killed with SIGSEGV: the watchdog restarted them. Requests were refused for about 5 seconds and
+  readiness was 503 for about 7.
+- All agent processes killed with their supervision paused, including an Nginx reload during the outage: every request
+  was refused for 84 seconds and `/health/traffic` and `/health/waf` stayed 503. After supervision resumed, the agent
+  recovered in about 5 seconds, with one further 2-second readiness blip.
+
+A refused request has its connection closed without an HTTP response. The container's own health check only watches
+Nginx, so withdraw instances with `/health/traffic`.
+
 Fail open is per host. When the local enforcement probe fails twice, that instance recompiles those hosts without
 inspection and switches it back when the probe passes. Requests in the few seconds before that are refused.
 

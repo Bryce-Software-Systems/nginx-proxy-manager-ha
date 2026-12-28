@@ -78,7 +78,8 @@ export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }
 			problem,
 			upstreams: targets,
 			// Whether every protected host has its wanted WAF policy in force here
-			policyCurrent: !appsec || isCurrent(wanted, agentState()?.hosts),
+			// The sidecar's record outlives a dead agent, so it only counts while the probe shows inspection
+			policyCurrent: !appsec || Boolean(inspecting && isCurrent(wanted, agentState()?.hosts)),
 			// Traffic health only depends on inspection while a host that fails closed needs it
 			// Before the first configuration is active the answer is not known
 			wafRequired: revision === 0n || summary.fail_closed > 0,

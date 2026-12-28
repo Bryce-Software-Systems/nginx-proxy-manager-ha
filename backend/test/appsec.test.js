@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path, { join } from "node:path";
 import { test } from "node:test";
 import { load } from "js-yaml";
 import { createBuffer, parseEvent } from "../appsec/events.js";
@@ -26,6 +26,7 @@ import { unlock } from "../lib/ha-crypto.js";
 import { createProbes } from "../lib/ha-health.js";
 import { bypassesInspection, instanceConf } from "../lib/ha-nginx.js";
 import { applySecurity } from "../lib/ha-security.js";
+import { createReporter } from "../lib/ha-status.js";
 
 const secured = () => {
 	const security = defaultSecurity();
@@ -256,4 +257,19 @@ test("SQLite rows lose unknown columns and keep their dates", () => {
 	const columns = { id: { type: "integer" }, created_on: { type: "timestamp without time zone" } };
 	const row = convertRow({ id: 4, created_on: 0, use_openappsec: 1 }, columns);
 	assert.deepEqual(row, { id: 4, created_on: new Date(0) });
+});
+
+test("policy is not reported current while inspection is down", async () => {
+	const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "npm-status-")), "status.json");
+	const report = createReporter({
+		db: () => {
+			throw new Error("no database");
+		},
+		file,
+	});
+	const state = { appsec: true, summary: { fail_closed: 1 }, wanted: {} };
+	for (const inspecting of [true, false]) {
+		await report(1n, "", { ...state, inspecting });
+		assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).policyCurrent, inspecting);
+	}
 });
