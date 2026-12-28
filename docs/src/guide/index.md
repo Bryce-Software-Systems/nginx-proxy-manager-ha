@@ -96,7 +96,7 @@ This startup can take a minute depending on your hardware.
 
 ## Contributing
 
-Target `develop` and request owner review. Use focused local build and startup checks. The existing suites are optional manual tools. Automated image publication is reserved for approved merges with protected Nexus credentials.
+Target `main` and request owner review. Use focused local build and startup checks. The existing suites are optional manual tools. Automated image publication is reserved for approved merges with protected Nexus credentials.
 
 ### Contributors
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the committed HEAD and, with --push, publish it to Nexus.
+# Build the committed HEAD and, with --push, publish it to Nexus as sha-<commit> (never overwritten) and latest.
+# The last line printed is the published digest.
 # Authenticate first with `docker login <registry>`. This script never reads credentials.
 set -euo pipefail
 : "${NEXUS_IMAGE:?Set the repository, as registry/path/name without a tag}"
@@ -36,4 +37,17 @@ if docker manifest inspect "$tag" >/dev/null 2>&1; then
   exit 1
 fi
 docker push "$tag"
-docker image inspect "$tag" --format '{{index .RepoDigests 0}}'
+digest=$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')
+docker tag "$tag" "$NEXUS_IMAGE:latest"
+docker push "$NEXUS_IMAGE:latest"
+
+# Read back from the registry: both tags must give this digest, built from this commit
+docker image rm "$tag" "$NEXUS_IMAGE:latest" >/dev/null
+for published in "$tag" "$NEXUS_IMAGE:latest"; do
+  docker pull -q "$published" >/dev/null
+  docker image inspect "$published" --format '{{join .RepoDigests "\n"}}' | grep -qxF "$digest" ||
+    { echo "$published does not have digest $digest" >&2; exit 1; }
+done
+[[ $(docker image inspect "$digest" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') == "$sha" ]] ||
+  { echo "$digest was not built from $sha" >&2; exit 1; }
+echo "$digest"

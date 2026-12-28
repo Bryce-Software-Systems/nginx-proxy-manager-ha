@@ -1,6 +1,6 @@
 # PostgreSQL-backed HA development build
 
-Use the [Swarm installation guide](https://github.com/Bryce-Software-Systems/nginx-proxy-manager-ha/tree/feature/phase-1-postgresql-foundation/docker/ha) and the matching image from this checkout. HA is opt-in with `NPM_HA_ENABLED=true`. Standalone retains upstream storage and startup.
+Use the [Swarm installation guide](https://github.com/Bryce-Software-Systems/nginx-proxy-manager-ha/tree/main/docker/ha) and the matching image from this checkout. HA is opt-in with `NPM_HA_ENABLED=true`. Standalone retains upstream storage and startup.
 
 The one-shot release job runs the upstream and HA migrations, encrypted state initialization and administrator bootstrap under a PostgreSQL transaction lock. Use a separate runtime account with the grants in `docker/ha/runtime.sql`. Verify the writer DNS name and CA on port 6432. Never use the migrator as a runtime login.
 

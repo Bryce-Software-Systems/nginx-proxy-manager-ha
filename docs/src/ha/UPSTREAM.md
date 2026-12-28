@@ -9,7 +9,7 @@ merged, never copied or rebased.
 | Branch | Content | Rule |
 | --- | --- | --- |
 | `upstream-sync` | Exact copy of upstream's development branch | Fast-forward only, no fork commits |
-| `develop` | Fork integration branch | Changes arrive through reviewed pull requests |
+| `main` | Default branch: the complete fork | Changes arrive through reviewed pull requests |
 | `sync/upstream-<sha>` | One upstream merge | Created by `sync.sh`, deleted after it is merged |
 
 Upstream's development branch is **`v2`**, its default branch. It no longer has a `develop` branch. The tracked branch
@@ -41,10 +41,10 @@ scripts/upstream/sync.sh
 scripts/upstream/verify.sh --integration
 ```
 
-Then push the integration branch and open a pull request into `develop`. The owner reviews and merges it with a merge
+Then push the integration branch and open a pull request into `main`. The owner reviews and merges it with a merge
 commit. Do not squash or rebase it: that would discard the upstream history and make every later merge conflict again.
 
-Merging into `develop` can start `.github/workflows/publish.yml` if publishing has been enabled for the repository.
+Merging into `main` can start `.github/workflows/publish.yml` if publishing has been enabled for the repository.
 Leave publishing disabled, or treat approval of the merge as approval to publish.
 
 ## Resolving conflicts
@@ -86,9 +86,9 @@ The guards are textual. They cannot prove that new upstream behaviour is statele
 
 ## Release
 
-1. The sync pull request is merged and `verify.sh --integration` passes on `develop`.
+1. The sync pull request is merged and `verify.sh --integration` passes on `main`.
 2. Take a database backup. Keep the state key separately.
-3. With owner approval, build and push with `docker/ha/publish.sh --push`.
+3. With owner approval, build and push with `docker/ha/publish.sh --push` from `main`. It pushes `sha-<commit>` and `latest`.
 4. Add the row to [RELEASES.md](RELEASES.md): fork commit, image digest, upstream version and commit (from
    `scripts/upstream/baseline`) and HA schema version.
 

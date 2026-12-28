@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Bring new upstream commits into a dedicated integration branch. Never pushes, never merges into develop, never
+# Bring new upstream commits into a dedicated integration branch. Never pushes, never merges into main, never
 # rewrites history. See docs/src/ha/UPSTREAM.md.
 #
 #   sync.sh --check               report new upstream commits and likely security fixes
-#   sync.sh [--base REF]          create sync/upstream-<sha> from REF (default origin/develop) and merge
+#   sync.sh [--base REF]          create sync/upstream-<sha> from REF (default origin/main) and merge
 #   sync.sh --record              after resolving conflicts: update the baseline and commit the merge
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -31,7 +31,7 @@ BASELINE
 }
 
 mode=merge
-base=origin/develop
+base=origin/main
 while (($#)); do
 	case $1 in
 	--check) mode=check ;;
@@ -98,7 +98,7 @@ git cat-file -e "$base:scripts/upstream/baseline" 2>/dev/null ||
 git switch -c "$branch" "$base"
 if git merge --no-ff --no-commit upstream-sync; then
 	record
-	echo "Merged into $branch. Now run scripts/upstream/verify.sh, then open a pull request into develop."
+	echo "Merged into $branch. Now run scripts/upstream/verify.sh, then open a pull request into main."
 else
 	echo "Conflicts in:" >&2
 	git diff --name-only --diff-filter=U >&2

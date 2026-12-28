@@ -120,7 +120,7 @@ Prioritize working HA behavior on the three-node Swarm described in `docker/ha/R
 
 ## Commits and pull requests
 
-- Default branch is `develop`. Branch from it and target it in PRs.
+- Default branch is `main`. Branch from it and target it in PRs.
 - Commit message format:
 
   ```

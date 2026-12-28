@@ -2,18 +2,25 @@ name: Publish merged image to Nexus
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
+  # To publish the current head of main after publishing has been configured
+  workflow_dispatch:
 
 permissions:
   contents: read
   pull-requests: read
+
+# One publication at a time, so that an older run cannot move latest backwards
+concurrency:
+  group: npm-ha-nexus
+  cancel-in-progress: false
 
 jobs:
   publish:
     # Enable only after the protected deployment environment and release runner exist.
     if: >-
       github.repository_id == '1506366775' && !github.event.deleted &&
-      github.ref == 'refs/heads/develop' && github.ref_protected &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
       vars.NEXUS_PUBLISH_ENABLED == 'true' && vars.NEXUS_RUNNER_LABEL != ''
     environment: npm-ha-nexus
     runs-on: [self-hosted, linux, x64, "${{ vars.NEXUS_RUNNER_LABEL }}"]
@@ -32,7 +39,7 @@ jobs:
             python3 -c '
           import json, sys
           sha, repo = sys.argv[1:]
-          sys.exit(not any(p["merged_at"] and p["base"]["ref"] == "develop" and
+          sys.exit(not any(p["merged_at"] and p["base"]["ref"] == "main" and
               p["base"]["repo"]["full_name"] == repo and p["merge_commit_sha"] == sha
               for p in json.load(sys.stdin)))' "$GITHUB_SHA" "$GITHUB_REPOSITORY"
 
@@ -41,7 +48,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Build the reviewed source and publish the commit tag
+      - name: Build the reviewed source and publish it
         env:
           NEXUS_IMAGE: ${{ vars.NEXUS_IMAGE }}
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
