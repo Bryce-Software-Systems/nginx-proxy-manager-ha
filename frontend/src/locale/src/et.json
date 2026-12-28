@@ -728,6 +728,237 @@
 	"save": {
 		"defaultMessage": "Salvesta"
 	},
+	"security": {
+		"defaultMessage": "Turvalisus"
+	},
+	"security.action": {
+		"defaultMessage": "Tegevus"
+	},
+	"security.add-policy": {
+		"defaultMessage": "Lisa poliitika"
+	},
+	"security.advanced": {
+		"defaultMessage": "Lisakaitse (valikuline)"
+	},
+	"security.agents": {
+		"defaultMessage": "Töökorras kontrolliagendid"
+	},
+	"security.audit": {
+		"defaultMessage": "Seadistuse muudatused kirjutatakse auditilogisse"
+	},
+	"security.base-policy": {
+		"defaultMessage": "open-appsec põhipoliitika (edasijõudnutele)"
+	},
+	"security.blocked": {
+		"defaultMessage": "Blokeeritud (24 h)"
+	},
+	"security.bypassed": {
+		"defaultMessage": "Selles eksemplaris pole kontroll saadaval. Tõrke korral läbilaskvaks seatud hostid on praegu kaitseta."
+	},
+	"security.client-ca": {
+		"defaultMessage": "Nõua kliendisertifikaate, mille on allkirjastanud (PEM)"
+	},
+	"security.component": {
+		"defaultMessage": "Komponent"
+	},
+	"security.component.appsec": {
+		"defaultMessage": "Kontrolliagent"
+	},
+	"security.component.npm": {
+		"defaultMessage": "Puhverserver"
+	},
+	"security.confidence": {
+		"defaultMessage": "Minimaalne kindlus"
+	},
+	"security.confidence.critical": {
+		"defaultMessage": "Kriitiline (vähim valehäireid)"
+	},
+	"security.confidence.high": {
+		"defaultMessage": "Kõrge"
+	},
+	"security.confidence.medium": {
+		"defaultMessage": "Keskmine (rangeim)"
+	},
+	"security.connection-limit": {
+		"defaultMessage": "Ühendusi kliendi kohta"
+	},
+	"security.count": {
+		"defaultMessage": "Arv"
+	},
+	"security.custom-policies": {
+		"defaultMessage": "Kohandatud poliitikad"
+	},
+	"security.default-policy": {
+		"defaultMessage": "Vaikepoliitika"
+	},
+	"security.defaults": {
+		"defaultMessage": "Vaikeväärtused ja poliitikad"
+	},
+	"security.deployment": {
+		"defaultMessage": "Aktiivne: {name}, {mode}. Kontroll töötab {healthy} eksemplaris {total}-st."
+	},
+	"security.detail": {
+		"defaultMessage": "Üksikasjad"
+	},
+	"security.detected": {
+		"defaultMessage": "Ainult tuvastatud (24 h)"
+	},
+	"security.events": {
+		"defaultMessage": "Turvasündmused"
+	},
+	"security.exception.add": {
+		"defaultMessage": "Lisa erand"
+	},
+	"security.exception.parameter": {
+		"defaultMessage": "Parameetri nimi"
+	},
+	"security.exception.source_ip": {
+		"defaultMessage": "Kliendi IP või vahemik"
+	},
+	"security.exception.url": {
+		"defaultMessage": "URL-i tee"
+	},
+	"security.exception.value": {
+		"defaultMessage": "Erandi väärtus"
+	},
+	"security.exceptions": {
+		"defaultMessage": "Erandid"
+	},
+	"security.fail-open": {
+		"defaultMessage": "Luba päringud, kui kontroll pole saadaval"
+	},
+	"security.fail-open.badge": {
+		"defaultMessage": "Läbilaskev tõrke korral"
+	},
+	"security.fail-open.warning": {
+		"defaultMessage": "Kuni agent ei tööta, jõuavad päringud teenuseni kontrollimata. Selle aja ründeid ei blokeerita. Tootmishostidel jäta välja lülitatuks."
+	},
+	"security.frame-options": {
+		"defaultMessage": "Päis X-Frame-Options"
+	},
+	"security.healthy": {
+		"defaultMessage": "Töökorras"
+	},
+	"security.host": {
+		"defaultMessage": "Domeen"
+	},
+	"security.hosts": {
+		"defaultMessage": "Puhverhostid"
+	},
+	"security.incident": {
+		"defaultMessage": "Juhtum"
+	},
+	"security.instance": {
+		"defaultMessage": "Eksemplar"
+	},
+	"security.instances": {
+		"defaultMessage": "Eksemplarid"
+	},
+	"security.ip-allow": {
+		"defaultMessage": "Luba ainult need aadressid"
+	},
+	"security.ip-deny": {
+		"defaultMessage": "Blokeeri need aadressid"
+	},
+	"security.max-body": {
+		"defaultMessage": "Päringu maksimaalne suurus (MB)"
+	},
+	"security.mode": {
+		"defaultMessage": "Režiim"
+	},
+	"security.mode.detect": {
+		"defaultMessage": "Ainult tuvastamine"
+	},
+	"security.mode.policy": {
+		"defaultMessage": "Nagu poliitikas"
+	},
+	"security.mode.prevent": {
+		"defaultMessage": "Tõkestamine"
+	},
+	"security.none": {
+		"defaultMessage": "Veel pole midagi näidata"
+	},
+	"security.nosniff": {
+		"defaultMessage": "Saada X-Content-Type-Options: nosniff"
+	},
+	"security.off": {
+		"defaultMessage": "Väljas"
+	},
+	"security.on": {
+		"defaultMessage": "Sees"
+	},
+	"security.policy": {
+		"defaultMessage": "Poliitika"
+	},
+	"security.policy-name": {
+		"defaultMessage": "Poliitika nimi"
+	},
+	"security.policy.default": {
+		"defaultMessage": "Vaikimisi ({name})"
+	},
+	"security.protect-new": {
+		"defaultMessage": "Kaitse uued puhverhostid automaatselt"
+	},
+	"security.protected": {
+		"defaultMessage": "Kaitstud hostid"
+	},
+	"security.rate-burst": {
+		"defaultMessage": "Sööst"
+	},
+	"security.rate-limit": {
+		"defaultMessage": "Päringuid sekundis kliendi kohta"
+	},
+	"security.referrer-policy": {
+		"defaultMessage": "Päis Referrer-Policy"
+	},
+	"security.remove": {
+		"defaultMessage": "Eemalda"
+	},
+	"security.request": {
+		"defaultMessage": "Päring"
+	},
+	"security.retention": {
+		"defaultMessage": "Säilita sündmusi (päevades)"
+	},
+	"security.revision": {
+		"defaultMessage": "Redaktsioon"
+	},
+	"security.save-failed": {
+		"defaultMessage": "Host salvestati, kuid selle turvaseaded mitte: {error}"
+	},
+	"security.settings-saved": {
+		"defaultMessage": "Turvaseaded salvestati"
+	},
+	"security.source": {
+		"defaultMessage": "Klient"
+	},
+	"security.state": {
+		"defaultMessage": "Olek"
+	},
+	"security.time": {
+		"defaultMessage": "Aeg"
+	},
+	"security.unchanged": {
+		"defaultMessage": "Ära muuda"
+	},
+	"security.unhealthy": {
+		"defaultMessage": "Rikkis"
+	},
+	"security.verify-backend": {
+		"defaultMessage": "Kontrolli taustateenuse TLS-sertifikaati"
+	},
+	"security.waf": {
+		"defaultMessage": "Veebirakenduse tulemüür"
+	},
+	"security.waf.help": {
+		"defaultMessage": "Kontrolli päringuid open-appsec abil"
+	},
+	"security.waf.unavailable": {
+		"defaultMessage": "Veebirakenduse tulemüür pole selles paigalduses lubatud."
+	},
+	"security.zero-unlimited": {
+		"defaultMessage": "0 tähendab piiranguta."
+	},
 	"setting": {
 		"defaultMessage": "Seade"
 	},

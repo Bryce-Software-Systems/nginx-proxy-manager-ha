@@ -117,7 +117,8 @@ const webAttacks = (name, mode, confidence) => ({
 	name,
 	"web-attacks": { "override-mode": mode, "minimum-confidence": confidence },
 });
-const exceptionKeys = { url: "url", sourceIp: "sourceIp", parameter: "paramName" };
+// Names of the conditions in open-appsec exception objects
+const exceptionKeys = { url: "url", source_ip: "sourceIp", parameter: "paramName" };
 
 // The base policy, plus a rule per domain of each protected host, plus a loopback-only rule that always prevents so
 // that enforcement can be probed whatever the administrator chose.

@@ -28,18 +28,18 @@
 							"type": "object",
 							"additionalProperties": false,
 							"required": [
-								"protectNewHosts",
+								"protect_new_hosts",
 								"policy",
-								"retentionDays"
+								"retention_days"
 							],
 							"properties": {
-								"protectNewHosts": {
+								"protect_new_hosts": {
 									"type": "boolean"
 								},
 								"policy": {
 									"type": "string"
 								},
-								"retentionDays": {
+								"retention_days": {
 									"type": "integer",
 									"minimum": 1,
 									"maximum": 3650
@@ -113,18 +113,18 @@
 								"type": "object",
 								"additionalProperties": false,
 								"required": [
-									"protectNewHosts",
+									"protect_new_hosts",
 									"policy",
-									"retentionDays"
+									"retention_days"
 								],
 								"properties": {
-									"protectNewHosts": {
+									"protect_new_hosts": {
 										"type": "boolean"
 									},
 									"policy": {
 										"type": "string"
 									},
-									"retentionDays": {
+									"retention_days": {
 										"type": "integer",
 										"minimum": 1,
 										"maximum": 3650

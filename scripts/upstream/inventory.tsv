@@ -35,3 +35,13 @@ docker/rootfs/etc/s6-overlay/s6-rc.d/prepare/00-all.sh	Runs the HA and open-apps
 docker/rootfs/etc/s6-overlay/s6-rc.d/prepare/60-secrets.sh	Keeps secrets out of child environments in HA
 docker/rootfs/usr/bin/check-health	HA liveness does not depend on the database
 docs/src/guide/index.md	Removes upstream's CI and preview wording
+frontend/src/Router.tsx	Route of the security dashboard
+frontend/src/components/SiteMenu.tsx	Security menu entry, shown only when the API offers it
+frontend/src/modals/ProxyHostModal.tsx	Security tab, saved after the proxy host
+frontend/src/hooks/index.ts	Exports the security hooks
+frontend/src/api/backend/index.ts	Exports the security API client
+frontend/src/components/Form/index.ts	Exports the security tab fields
+frontend/src/locale/src/en.json	Security interface strings
+frontend/src/locale/src/et.json	Security interface strings, required by the locale test
+frontend/src/locale/src/pt-br.json	Security interface strings, required by the locale test
+frontend/src/locale/src/vi.json	Security interface strings, required by the locale test

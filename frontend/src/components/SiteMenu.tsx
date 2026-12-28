@@ -6,11 +6,13 @@ import {
 	IconLock,
 	IconSettings,
 	IconShield,
+	IconShieldLock,
 	IconUser,
 } from "@tabler/icons-react";
 import cn from "classnames";
 import React from "react";
 import { HasPermission, NavLink } from "src/components";
+import { useSecurity } from "src/hooks";
 import { T } from "src/locale";
 import {
 	ACCESS_LISTS,
@@ -88,6 +90,12 @@ const menuItems: MenuItem[] = [
 		to: "/users",
 		icon: IconUser,
 		label: "users",
+		permissionSection: ADMIN,
+	},
+	{
+		to: "/security",
+		icon: IconShieldLock,
+		label: "security",
 		permissionSection: ADMIN,
 	},
 	{
@@ -190,6 +198,9 @@ export function SiteMenu() {
 				navbarToggler.click();
 			}
 		}, 300);
+	// Only HA installations have the security features
+	const { data: security } = useSecurity();
+	const visibleItems = menuItems.filter((item) => item.to !== "/security" || security);
 
 	return (
 		<header className="navbar-expand-md">
@@ -199,8 +210,8 @@ export function SiteMenu() {
 						<div className="row flex-column flex-md-row flex-fill align-items-center">
 							<div className="col">
 								<ul className="navbar-nav">
-									{menuItems.length > 0 &&
-										menuItems.map((item) => {
+									{visibleItems.length > 0 &&
+										visibleItems.map((item) => {
 											return getMenuItem(item, closeMenu);
 										})}
 								</ul>

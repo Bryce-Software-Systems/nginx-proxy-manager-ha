@@ -27,9 +27,16 @@ const secured = () => {
 	const security = defaultSecurity();
 	security.hosts[1] = validateHost(
 		{
-			waf: { enabled: true, mode: "detect", exceptions: [{ type: "url", value: "/upload" }] },
-			rateLimit: { requestsPerSecond: 5, burst: 10 },
-			ipDeny: ["203.0.113.0/24"],
+			waf: {
+				enabled: true,
+				mode: "detect",
+				exceptions: [
+					{ type: "url", value: "/upload" },
+					{ type: "source_ip", value: "198.51.100.7" },
+				],
+			},
+			rate_limit: { requests_per_second: 5, burst: 10 },
+			ip_deny: ["203.0.113.0/24"],
 		},
 		security,
 	);
@@ -49,7 +56,8 @@ test("policy has a rule per protected domain and an enforcing canary", () => {
 		["a.test", "b.test", canaryHost],
 	);
 	assert.equal(rules[0].mode, "detect-learn");
-	assert.deepEqual(rules[0].exceptions, ["npm-exception-1-0"]);
+	assert.deepEqual(rules[0].exceptions, ["npm-exception-1-0", "npm-exception-1-1"]);
+	assert.deepEqual(doc.exceptions[1].sourceIp, ["198.51.100.7"]);
 	assert.deepEqual(doc.exceptions[0], { name: "npm-exception-1-0", action: "accept", url: ["/upload"] });
 	assert.equal(rules.at(-1).mode, "prevent");
 	assert.equal(policyRevision(policyHeader(7) + "policies: {}"), "7");
@@ -72,10 +80,10 @@ test("rejects unusable base policies and settings", () => {
 		{ waf: { enabled: "yes" } },
 		{ waf: { policy: "nope" } },
 		{ waf: { exceptions: [{ type: "url", value: "no-slash" }] } },
-		{ ipDeny: ["10.0.0.0/8; include /etc/passwd"] },
-		{ headers: { frameOptions: 'DENY"; evil' } },
-		{ clientCa: "not a certificate" },
-		{ rateLimit: { requestsPerSecond: -1 } },
+		{ ip_deny: ["10.0.0.0/8; include /etc/passwd"] },
+		{ headers: { frame_options: 'DENY"; evil' } },
+		{ client_ca: "not a certificate" },
+		{ rate_limit: { requests_per_second: -1 } },
 	])
 		assert.throws(() => validateHost(host, security), SecurityError, JSON.stringify(host));
 	assert.throws(
@@ -92,7 +100,7 @@ test("generates directives and switches inspection per host", (t) => {
 	const conf = "server {\n  server_name a.test b.test;\n}\n";
 	writeFileSync(file, conf);
 	let summary = applySecurity(dir, secured(), { appsec: true });
-	assert.deepEqual(summary, { protected: 1, failOpen: [], failClosed: 1 });
+	assert.deepEqual(summary, { protected: 1, fail_open: [], fail_closed: 1 });
 	assert.match(readFileSync(file, "utf8"), /cp-nano-nginx-attachment on;\n\s+limit_req zone=npm_sec_1_req burst=10/);
 	assert.match(readFileSync(join(dir, "compiled", "security.http"), "utf8"), /geo \$npm_sec_1_deny/);
 	writeFileSync(file, conf);

@@ -35,8 +35,8 @@
 								"additionalProperties": false,
 								"required": [
 									"protected",
-									"failOpen",
-									"failClosed",
+									"fail_open",
+									"fail_closed",
 									"bypassed"
 								],
 								"properties": {
@@ -44,14 +44,14 @@
 										"type": "integer",
 										"minimum": 0
 									},
-									"failOpen": {
+									"fail_open": {
 										"type": "array",
 										"items": {
 											"type": "integer",
 											"minimum": 0
 										}
 									},
-									"failClosed": {
+									"fail_closed": {
 										"type": "integer",
 										"minimum": 0
 									},

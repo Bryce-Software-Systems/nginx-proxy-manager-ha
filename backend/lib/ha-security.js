@@ -20,9 +20,9 @@ export function applySecurity(dir, security, { appsec, bypass = new Set() }) {
 		const text = fs.readFileSync(file, "utf8");
 		const settings = effectiveHost(security, id);
 		let caFile;
-		if (settings.clientCa) {
+		if (settings.client_ca) {
 			caFile = path.join(dir, "compiled", `client-ca-${id}.pem`);
-			fs.writeFileSync(caFile, settings.clientCa, { mode: 0o600 });
+			fs.writeFileSync(caFile, settings.client_ca, { mode: 0o600 });
 		}
 		const parts = nginxHost(security, id, { appsec, inspect: !bypass.has(id), caFile });
 		http.push(...parts.http);
@@ -43,8 +43,8 @@ export function applySecurity(dir, security, { appsec, bypass = new Set() }) {
 	const enabled = hosts.map(({ id }) => ({ id, ...effectiveHost(security, id).waf })).filter((host) => host.enabled);
 	return {
 		protected: enabled.length,
-		failOpen: enabled.filter((host) => host.failOpen).map((host) => host.id),
-		failClosed: enabled.filter((host) => !host.failOpen).length,
+		fail_open: enabled.filter((host) => host.fail_open).map((host) => host.id),
+		fail_closed: enabled.filter((host) => !host.fail_open).length,
 	};
 }
 

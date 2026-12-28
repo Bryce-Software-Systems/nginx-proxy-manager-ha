@@ -73,7 +73,7 @@ export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }
 			upstreams: targets,
 			// Traffic health only depends on inspection while a host that fails closed needs it
 			// Before the first configuration is active the answer is not known
-			wafRequired: revision === 0n || summary.failClosed > 0,
+			wafRequired: revision === 0n || summary.fail_closed > 0,
 		};
 		try {
 			writeFileSync(file + ".new", JSON.stringify(status), { mode: 0o600 });

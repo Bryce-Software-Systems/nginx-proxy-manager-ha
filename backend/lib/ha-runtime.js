@@ -25,7 +25,7 @@ let pending = 0;
 let timer;
 // Security settings, protection summary and fail-open state of the active generation
 let security = defaultSecurity();
-let summary = { protected: 0, failOpen: [], failClosed: 0 };
+let summary = { protected: 0, fail_open: [], fail_closed: 0 };
 let bypassed = false;
 const failed = new Error("Request rejected");
 const policyPath = "/data/.ha/waf/local_policy.yaml";
@@ -140,7 +140,7 @@ function bypassFor(value) {
 	if (!bypassed) return undefined;
 	return new Set(
 		Object.keys(value.hosts)
-			.filter((id) => effectiveHost(value, id).waf.failOpen)
+			.filter((id) => effectiveHost(value, id).waf.fail_open)
 			.map(Number),
 	);
 }
@@ -169,7 +169,7 @@ async function watchInspection() {
 	const healthy = (await probes.waf()).code === 200;
 	inspecting = healthy;
 	unhealthy = healthy ? 0 : unhealthy + 1;
-	const wanted = summary.failOpen.length > 0 && (bypassed ? !healthy : unhealthy >= 2);
+	const wanted = summary.fail_open.length > 0 && (bypassed ? !healthy : unhealthy >= 2);
 	if (wanted === bypassed) return;
 	bypassed = wanted;
 	try {
@@ -210,11 +210,11 @@ export async function reserveOrder() {
 }
 
 // Applies the global default to proxy hosts created by this change, and forgets deleted ones
-function protectNewHosts(value, before, after) {
+function protect_new_hosts(value, before, after) {
 	const id = (name) => /^nginx\/proxy_host\/(\d+)\.conf$/.exec(name)?.[1];
 	for (const name of Object.keys(after)) {
 		const host = id(name);
-		if (host && !before[name] && !value.hosts[host] && value.defaults.protectNewHosts)
+		if (host && !before[name] && !value.hosts[host] && value.defaults.protect_new_hosts)
 			value.hosts[host] = { waf: { enabled: true } };
 	}
 }
@@ -250,7 +250,7 @@ async function mutate(fn, scheduled = false) {
 					throw new Error("Lost ACME ownership");
 			}
 			const files = capture(dir);
-			protectNewHosts(scope.security, state.files, files);
+			protect_new_hosts(scope.security, state.files, files);
 			if (
 				JSON.stringify(files) === JSON.stringify(state.files) &&
 				JSON.stringify(scope.security) === JSON.stringify(before)
@@ -300,7 +300,7 @@ export function reconcile(renew) {
 		await report(revision, problem, { appsec: appsecEnabled, name, summary, bypassed, inspecting });
 		if (Date.now() > pruneAt) {
 			pruneAt = Date.now() + 3600000;
-			await pruneEvents(db(), security.defaults.retentionDays).catch(() => {});
+			await pruneEvents(db(), security.defaults.retention_days).catch(() => {});
 		}
 		if (!stopping) timer = setTimeout(poll, 2000);
 	}

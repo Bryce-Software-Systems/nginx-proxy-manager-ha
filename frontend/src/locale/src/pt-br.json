@@ -728,6 +728,237 @@
 	"save": {
 		"defaultMessage": "Salvar"
 	},
+	"security": {
+		"defaultMessage": "Segurança"
+	},
+	"security.action": {
+		"defaultMessage": "Ação"
+	},
+	"security.add-policy": {
+		"defaultMessage": "Adicionar política"
+	},
+	"security.advanced": {
+		"defaultMessage": "Mais proteção (opcional)"
+	},
+	"security.agents": {
+		"defaultMessage": "Agentes de inspeção saudáveis"
+	},
+	"security.audit": {
+		"defaultMessage": "As alterações de configuração ficam registradas no log de auditoria"
+	},
+	"security.base-policy": {
+		"defaultMessage": "Política base do open-appsec (avançado)"
+	},
+	"security.blocked": {
+		"defaultMessage": "Bloqueados (24h)"
+	},
+	"security.bypassed": {
+		"defaultMessage": "A inspeção está indisponível nesta instância. Os hosts definidos para liberar em caso de falha não estão protegidos no momento."
+	},
+	"security.client-ca": {
+		"defaultMessage": "Exigir certificados de cliente assinados por (PEM)"
+	},
+	"security.component": {
+		"defaultMessage": "Componente"
+	},
+	"security.component.appsec": {
+		"defaultMessage": "Agente de inspeção"
+	},
+	"security.component.npm": {
+		"defaultMessage": "Proxy"
+	},
+	"security.confidence": {
+		"defaultMessage": "Confiança mínima"
+	},
+	"security.confidence.critical": {
+		"defaultMessage": "Crítica (menos falsos positivos)"
+	},
+	"security.confidence.high": {
+		"defaultMessage": "Alta"
+	},
+	"security.confidence.medium": {
+		"defaultMessage": "Média (mais rigorosa)"
+	},
+	"security.connection-limit": {
+		"defaultMessage": "Conexões por cliente"
+	},
+	"security.count": {
+		"defaultMessage": "Quantidade"
+	},
+	"security.custom-policies": {
+		"defaultMessage": "Políticas personalizadas"
+	},
+	"security.default-policy": {
+		"defaultMessage": "Política padrão"
+	},
+	"security.defaults": {
+		"defaultMessage": "Padrões e políticas"
+	},
+	"security.deployment": {
+		"defaultMessage": "Ativo: {name}, {mode}. Inspeção saudável em {healthy} de {total} instâncias."
+	},
+	"security.detail": {
+		"defaultMessage": "Detalhe"
+	},
+	"security.detected": {
+		"defaultMessage": "Apenas detectados (24h)"
+	},
+	"security.events": {
+		"defaultMessage": "Eventos de segurança"
+	},
+	"security.exception.add": {
+		"defaultMessage": "Adicionar exceção"
+	},
+	"security.exception.parameter": {
+		"defaultMessage": "Nome do parâmetro"
+	},
+	"security.exception.source_ip": {
+		"defaultMessage": "IP ou faixa do cliente"
+	},
+	"security.exception.url": {
+		"defaultMessage": "Caminho da URL"
+	},
+	"security.exception.value": {
+		"defaultMessage": "Valor da exceção"
+	},
+	"security.exceptions": {
+		"defaultMessage": "Exceções"
+	},
+	"security.fail-open": {
+		"defaultMessage": "Permitir requisições quando a inspeção estiver indisponível"
+	},
+	"security.fail-open.badge": {
+		"defaultMessage": "Libera em falha"
+	},
+	"security.fail-open.warning": {
+		"defaultMessage": "As requisições chegam ao seu serviço sem inspeção enquanto o agente estiver fora do ar. Ataques nesse intervalo não são bloqueados. Deixe desativado em hosts de produção."
+	},
+	"security.frame-options": {
+		"defaultMessage": "X-Frame-Options"
+	},
+	"security.healthy": {
+		"defaultMessage": "Saudável"
+	},
+	"security.host": {
+		"defaultMessage": "Host"
+	},
+	"security.hosts": {
+		"defaultMessage": "Hosts de proxy"
+	},
+	"security.incident": {
+		"defaultMessage": "Incidente"
+	},
+	"security.instance": {
+		"defaultMessage": "Instância"
+	},
+	"security.instances": {
+		"defaultMessage": "Instâncias"
+	},
+	"security.ip-allow": {
+		"defaultMessage": "Permitir somente estes endereços"
+	},
+	"security.ip-deny": {
+		"defaultMessage": "Bloquear estes endereços"
+	},
+	"security.max-body": {
+		"defaultMessage": "Tamanho máximo da requisição (MB)"
+	},
+	"security.mode": {
+		"defaultMessage": "Modo"
+	},
+	"security.mode.detect": {
+		"defaultMessage": "Apenas detectar"
+	},
+	"security.mode.policy": {
+		"defaultMessage": "Conforme a política"
+	},
+	"security.mode.prevent": {
+		"defaultMessage": "Prevenir"
+	},
+	"security.none": {
+		"defaultMessage": "Nada para mostrar ainda"
+	},
+	"security.nosniff": {
+		"defaultMessage": "Enviar X-Content-Type-Options: nosniff"
+	},
+	"security.off": {
+		"defaultMessage": "Desligado"
+	},
+	"security.on": {
+		"defaultMessage": "Ligado"
+	},
+	"security.policy": {
+		"defaultMessage": "Política"
+	},
+	"security.policy-name": {
+		"defaultMessage": "Nome da política"
+	},
+	"security.policy.default": {
+		"defaultMessage": "Padrão ({name})"
+	},
+	"security.protect-new": {
+		"defaultMessage": "Proteger novos hosts de proxy automaticamente"
+	},
+	"security.protected": {
+		"defaultMessage": "Hosts protegidos"
+	},
+	"security.rate-burst": {
+		"defaultMessage": "Rajada"
+	},
+	"security.rate-limit": {
+		"defaultMessage": "Requisições por segundo por cliente"
+	},
+	"security.referrer-policy": {
+		"defaultMessage": "Referrer-Policy"
+	},
+	"security.remove": {
+		"defaultMessage": "Remover"
+	},
+	"security.request": {
+		"defaultMessage": "Requisição"
+	},
+	"security.retention": {
+		"defaultMessage": "Manter eventos por (dias)"
+	},
+	"security.revision": {
+		"defaultMessage": "Revisão"
+	},
+	"security.save-failed": {
+		"defaultMessage": "O host foi salvo, mas as configurações de segurança não: {error}"
+	},
+	"security.settings-saved": {
+		"defaultMessage": "Configurações de segurança salvas"
+	},
+	"security.source": {
+		"defaultMessage": "Cliente"
+	},
+	"security.state": {
+		"defaultMessage": "Estado"
+	},
+	"security.time": {
+		"defaultMessage": "Hora"
+	},
+	"security.unchanged": {
+		"defaultMessage": "Não alterar"
+	},
+	"security.unhealthy": {
+		"defaultMessage": "Com problema"
+	},
+	"security.verify-backend": {
+		"defaultMessage": "Verificar o certificado TLS do backend"
+	},
+	"security.waf": {
+		"defaultMessage": "Firewall de aplicação web"
+	},
+	"security.waf.help": {
+		"defaultMessage": "Inspecionar requisições com o open-appsec"
+	},
+	"security.waf.unavailable": {
+		"defaultMessage": "O firewall de aplicação web não está habilitado nesta instalação."
+	},
+	"security.zero-unlimited": {
+		"defaultMessage": "0 significa sem limite."
+	},
 	"setting": {
 		"defaultMessage": "Configuração"
 	},

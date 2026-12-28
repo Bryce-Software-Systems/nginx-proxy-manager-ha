@@ -728,6 +728,237 @@
 	"save": {
 		"defaultMessage": "Save"
 	},
+	"security": {
+		"defaultMessage": "Security"
+	},
+	"security.action": {
+		"defaultMessage": "Action"
+	},
+	"security.add-policy": {
+		"defaultMessage": "Add policy"
+	},
+	"security.advanced": {
+		"defaultMessage": "More protection (optional)"
+	},
+	"security.agents": {
+		"defaultMessage": "Healthy inspection agents"
+	},
+	"security.audit": {
+		"defaultMessage": "Configuration changes are recorded in the audit log"
+	},
+	"security.base-policy": {
+		"defaultMessage": "Base open-appsec policy (advanced)"
+	},
+	"security.blocked": {
+		"defaultMessage": "Blocked (24h)"
+	},
+	"security.bypassed": {
+		"defaultMessage": "Inspection is unavailable on this instance. Hosts set to fail open are currently not protected."
+	},
+	"security.client-ca": {
+		"defaultMessage": "Require client certificates signed by (PEM)"
+	},
+	"security.component": {
+		"defaultMessage": "Component"
+	},
+	"security.component.appsec": {
+		"defaultMessage": "Inspection agent"
+	},
+	"security.component.npm": {
+		"defaultMessage": "Proxy"
+	},
+	"security.confidence": {
+		"defaultMessage": "Minimum confidence"
+	},
+	"security.confidence.critical": {
+		"defaultMessage": "Critical (fewest false positives)"
+	},
+	"security.confidence.high": {
+		"defaultMessage": "High"
+	},
+	"security.confidence.medium": {
+		"defaultMessage": "Medium (strictest)"
+	},
+	"security.connection-limit": {
+		"defaultMessage": "Connections per client"
+	},
+	"security.count": {
+		"defaultMessage": "Count"
+	},
+	"security.custom-policies": {
+		"defaultMessage": "Custom policies"
+	},
+	"security.default-policy": {
+		"defaultMessage": "Default policy"
+	},
+	"security.defaults": {
+		"defaultMessage": "Defaults and policies"
+	},
+	"security.deployment": {
+		"defaultMessage": "Active: {name}, {mode}. Inspection healthy on {healthy} of {total} instances."
+	},
+	"security.detail": {
+		"defaultMessage": "Detail"
+	},
+	"security.detected": {
+		"defaultMessage": "Detected only (24h)"
+	},
+	"security.events": {
+		"defaultMessage": "Security events"
+	},
+	"security.exception.add": {
+		"defaultMessage": "Add exception"
+	},
+	"security.exception.parameter": {
+		"defaultMessage": "Parameter name"
+	},
+	"security.exception.source_ip": {
+		"defaultMessage": "Client IP or range"
+	},
+	"security.exception.url": {
+		"defaultMessage": "URL path"
+	},
+	"security.exception.value": {
+		"defaultMessage": "Exception value"
+	},
+	"security.exceptions": {
+		"defaultMessage": "Exceptions"
+	},
+	"security.fail-open": {
+		"defaultMessage": "Allow requests when inspection is unavailable"
+	},
+	"security.fail-open.badge": {
+		"defaultMessage": "Fail open"
+	},
+	"security.fail-open.warning": {
+		"defaultMessage": "Requests reach your service without inspection while the agent is down. Attacks in that window are not blocked. Leave this off for production hosts."
+	},
+	"security.frame-options": {
+		"defaultMessage": "X-Frame-Options"
+	},
+	"security.healthy": {
+		"defaultMessage": "Healthy"
+	},
+	"security.host": {
+		"defaultMessage": "Host"
+	},
+	"security.hosts": {
+		"defaultMessage": "Proxy hosts"
+	},
+	"security.incident": {
+		"defaultMessage": "Incident"
+	},
+	"security.instance": {
+		"defaultMessage": "Instance"
+	},
+	"security.instances": {
+		"defaultMessage": "Instances"
+	},
+	"security.ip-allow": {
+		"defaultMessage": "Only allow these addresses"
+	},
+	"security.ip-deny": {
+		"defaultMessage": "Block these addresses"
+	},
+	"security.max-body": {
+		"defaultMessage": "Maximum request size (MB)"
+	},
+	"security.mode": {
+		"defaultMessage": "Mode"
+	},
+	"security.mode.detect": {
+		"defaultMessage": "Detect only"
+	},
+	"security.mode.policy": {
+		"defaultMessage": "As set by the policy"
+	},
+	"security.mode.prevent": {
+		"defaultMessage": "Prevent"
+	},
+	"security.none": {
+		"defaultMessage": "Nothing to show yet"
+	},
+	"security.nosniff": {
+		"defaultMessage": "Send X-Content-Type-Options: nosniff"
+	},
+	"security.off": {
+		"defaultMessage": "Off"
+	},
+	"security.on": {
+		"defaultMessage": "On"
+	},
+	"security.policy": {
+		"defaultMessage": "Policy"
+	},
+	"security.policy-name": {
+		"defaultMessage": "Policy name"
+	},
+	"security.policy.default": {
+		"defaultMessage": "Default ({name})"
+	},
+	"security.protect-new": {
+		"defaultMessage": "Protect new proxy hosts automatically"
+	},
+	"security.protected": {
+		"defaultMessage": "Protected hosts"
+	},
+	"security.rate-burst": {
+		"defaultMessage": "Burst"
+	},
+	"security.rate-limit": {
+		"defaultMessage": "Requests per second per client"
+	},
+	"security.referrer-policy": {
+		"defaultMessage": "Referrer-Policy"
+	},
+	"security.remove": {
+		"defaultMessage": "Remove"
+	},
+	"security.request": {
+		"defaultMessage": "Request"
+	},
+	"security.retention": {
+		"defaultMessage": "Keep events for (days)"
+	},
+	"security.revision": {
+		"defaultMessage": "Revision"
+	},
+	"security.save-failed": {
+		"defaultMessage": "The host was saved, but its security settings were not: {error}"
+	},
+	"security.settings-saved": {
+		"defaultMessage": "Security settings saved"
+	},
+	"security.source": {
+		"defaultMessage": "Client"
+	},
+	"security.state": {
+		"defaultMessage": "State"
+	},
+	"security.time": {
+		"defaultMessage": "Time"
+	},
+	"security.unchanged": {
+		"defaultMessage": "Leave unchanged"
+	},
+	"security.unhealthy": {
+		"defaultMessage": "Unhealthy"
+	},
+	"security.verify-backend": {
+		"defaultMessage": "Verify the backend's TLS certificate"
+	},
+	"security.waf": {
+		"defaultMessage": "Web application firewall"
+	},
+	"security.waf.help": {
+		"defaultMessage": "Inspect requests with open-appsec"
+	},
+	"security.waf.unavailable": {
+		"defaultMessage": "The web application firewall is not enabled on this installation."
+	},
+	"security.zero-unlimited": {
+		"defaultMessage": "0 means no limit."
+	},
 	"setting": {
 		"defaultMessage": "Setting"
 	},

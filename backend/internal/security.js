@@ -111,7 +111,7 @@ const internalSecurity = {
 					protected: appsecEnabled && waf.enabled && Boolean(row.enabled),
 					mode: effective.mode,
 					policy: effective.name,
-					fail_open: waf.failOpen,
+					fail_open: waf.fail_open,
 					exceptions: waf.exceptions.length,
 				};
 			}),

@@ -45,14 +45,14 @@
 								"additionalProperties": false,
 								"required": [
 									"waf",
-									"rateLimit",
-									"connectionLimit",
-									"ipAllow",
-									"ipDeny",
+									"rate_limit",
+									"connection_limit",
+									"ip_allow",
+									"ip_deny",
 									"headers",
-									"maxBodyMb",
-									"verifyBackendTls",
-									"clientCa"
+									"max_body_mb",
+									"verify_backend_tls",
+									"client_ca"
 								],
 								"properties": {
 									"waf": {
@@ -62,7 +62,7 @@
 											"enabled",
 											"policy",
 											"mode",
-											"failOpen",
+											"fail_open",
 											"exceptions"
 										],
 										"properties": {
@@ -83,7 +83,7 @@
 													"detect"
 												]
 											},
-											"failOpen": {
+											"fail_open": {
 												"type": "boolean"
 											},
 											"exceptions": {
@@ -101,7 +101,7 @@
 															"type": "string",
 															"enum": [
 																"url",
-																"sourceIp",
+																"source_ip",
 																"parameter"
 															]
 														},
@@ -114,15 +114,15 @@
 											}
 										}
 									},
-									"rateLimit": {
+									"rate_limit": {
 										"type": "object",
 										"additionalProperties": false,
 										"required": [
-											"requestsPerSecond",
+											"requests_per_second",
 											"burst"
 										],
 										"properties": {
-											"requestsPerSecond": {
+											"requests_per_second": {
 												"type": "integer",
 												"minimum": 0
 											},
@@ -132,18 +132,18 @@
 											}
 										}
 									},
-									"connectionLimit": {
+									"connection_limit": {
 										"type": "integer",
 										"minimum": 0
 									},
-									"ipAllow": {
+									"ip_allow": {
 										"type": "array",
 										"maxItems": 1000,
 										"items": {
 											"type": "string"
 										}
 									},
-									"ipDeny": {
+									"ip_deny": {
 										"type": "array",
 										"maxItems": 1000,
 										"items": {
@@ -154,30 +154,30 @@
 										"type": "object",
 										"additionalProperties": false,
 										"required": [
-											"contentTypeOptions",
-											"frameOptions",
-											"referrerPolicy"
+											"content_type_options",
+											"frame_options",
+											"referrer_policy"
 										],
 										"properties": {
-											"contentTypeOptions": {
+											"content_type_options": {
 												"type": "boolean"
 											},
-											"frameOptions": {
+											"frame_options": {
 												"type": "string"
 											},
-											"referrerPolicy": {
+											"referrer_policy": {
 												"type": "string"
 											}
 										}
 									},
-									"maxBodyMb": {
+									"max_body_mb": {
 										"type": "integer",
 										"minimum": 0
 									},
-									"verifyBackendTls": {
+									"verify_backend_tls": {
 										"type": "boolean"
 									},
-									"clientCa": {
+									"client_ca": {
 										"type": "string",
 										"maxLength": 32768
 									}

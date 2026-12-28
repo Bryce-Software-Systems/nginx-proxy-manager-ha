@@ -14,22 +14,22 @@ export const builtinPolicies = {
 
 export const defaultSecurity = (base = defaultPolicy) => ({
 	version: 1,
-	defaults: { protectNewHosts: false, policy: "recommended", retentionDays: 30 },
+	defaults: { protect_new_hosts: false, policy: "recommended", retention_days: 30 },
 	policies: {},
 	hosts: {},
 	base,
 });
 
 export const defaultHost = () => ({
-	waf: { enabled: false, policy: null, mode: "policy", failOpen: false, exceptions: [] },
-	rateLimit: { requestsPerSecond: 0, burst: 0 },
-	connectionLimit: 0,
-	ipAllow: [],
-	ipDeny: [],
-	headers: { contentTypeOptions: false, frameOptions: "", referrerPolicy: "" },
-	maxBodyMb: 0,
-	verifyBackendTls: false,
-	clientCa: "",
+	waf: { enabled: false, policy: null, mode: "policy", fail_open: false, exceptions: [] },
+	rate_limit: { requests_per_second: 0, burst: 0 },
+	connection_limit: 0,
+	ip_allow: [],
+	ip_deny: [],
+	headers: { content_type_options: false, frame_options: "", referrer_policy: "" },
+	max_body_mb: 0,
+	verify_backend_tls: false,
+	client_ca: "",
 });
 
 export const allPolicies = (security) => ({ ...builtinPolicies, ...security.policies });
@@ -54,7 +54,7 @@ export function isCidr(value) {
 
 const exceptionValue = {
 	url: (value) => /^\/[\x21-\x7e]{0,500}$/.test(value),
-	sourceIp: isCidr,
+	source_ip: isCidr,
 	parameter: (value) => /^[A-Za-z0-9_.[\]-]{1,128}$/.test(value),
 };
 
@@ -65,7 +65,7 @@ export function validateHost(input, security) {
 	onlyKeys(host.waf, template.waf, "waf");
 	host.waf = { ...template.waf, ...host.waf };
 	const { waf } = host;
-	require_(typeof waf.enabled === "boolean" && typeof waf.failOpen === "boolean", "waf switches must be booleans");
+	require_(typeof waf.enabled === "boolean" && typeof waf.fail_open === "boolean", "waf switches must be booleans");
 	require_(waf.policy === null || Object.hasOwn(allPolicies(security), waf.policy), "Unknown security policy");
 	require_(["policy", "prevent", "detect"].includes(waf.mode), "waf.mode must be policy, prevent or detect");
 	require_(Array.isArray(waf.exceptions) && waf.exceptions.length <= 100, "Too many exceptions");
@@ -76,35 +76,35 @@ export function validateHost(input, security) {
 				exceptionValue[item.type](item.value),
 			"Invalid exception",
 		);
-	onlyKeys(host.rateLimit, template.rateLimit, "rateLimit");
-	host.rateLimit = { ...template.rateLimit, ...host.rateLimit };
-	integer(host.rateLimit.requestsPerSecond, 100000, "Requests per second");
-	integer(host.rateLimit.burst, 100000, "Burst");
-	integer(host.connectionLimit, 100000, "Connection limit");
-	integer(host.maxBodyMb, 102400, "Request size");
-	for (const list of [host.ipAllow, host.ipDeny])
+	onlyKeys(host.rate_limit, template.rate_limit, "rate_limit");
+	host.rate_limit = { ...template.rate_limit, ...host.rate_limit };
+	integer(host.rate_limit.requests_per_second, 100000, "Requests per second");
+	integer(host.rate_limit.burst, 100000, "Burst");
+	integer(host.connection_limit, 100000, "Connection limit");
+	integer(host.max_body_mb, 102400, "Request size");
+	for (const list of [host.ip_allow, host.ip_deny])
 		require_(Array.isArray(list) && list.length <= 1000 && list.every(isCidr), "Invalid IP address or range");
 	onlyKeys(host.headers, template.headers, "headers");
 	host.headers = { ...template.headers, ...host.headers };
-	require_(typeof host.headers.contentTypeOptions === "boolean", "contentTypeOptions must be a boolean");
-	require_(["", "DENY", "SAMEORIGIN"].includes(host.headers.frameOptions), "Invalid frame option");
+	require_(typeof host.headers.content_type_options === "boolean", "content_type_options must be a boolean");
+	require_(["", "DENY", "SAMEORIGIN"].includes(host.headers.frame_options), "Invalid frame option");
 	require_(
 		["", "no-referrer", "same-origin", "strict-origin", "strict-origin-when-cross-origin"].includes(
-			host.headers.referrerPolicy,
+			host.headers.referrer_policy,
 		),
 		"Invalid referrer policy",
 	);
-	require_(typeof host.verifyBackendTls === "boolean", "verifyBackendTls must be a boolean");
-	require_(typeof host.clientCa === "string" && host.clientCa.length <= 32768, "Invalid client CA");
-	if (host.clientCa) {
-		const blocks = host.clientCa.match(/-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----/g);
+	require_(typeof host.verify_backend_tls === "boolean", "verify_backend_tls must be a boolean");
+	require_(typeof host.client_ca === "string" && host.client_ca.length <= 32768, "Invalid client CA");
+	if (host.client_ca) {
+		const blocks = host.client_ca.match(/-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----/g);
 		require_(blocks, "Client CA must be PEM certificates");
 		try {
 			for (const block of blocks) new X509Certificate(block);
 		} catch {
 			throw new SecurityError("Client CA must be PEM certificates");
 		}
-		host.clientCa = `${blocks.join("\n")}\n`;
+		host.client_ca = `${blocks.join("\n")}\n`;
 	}
 	return host;
 }
@@ -114,15 +114,16 @@ export function validateGlobal({ defaults, policies, base }) {
 	const template = defaultSecurity().defaults;
 	onlyKeys(defaults, template, "defaults");
 	const merged = { ...template, ...defaults };
-	require_(typeof merged.protectNewHosts === "boolean", "protectNewHosts must be a boolean");
-	integer(merged.retentionDays, 3650, "Retention");
-	require_(merged.retentionDays >= 1, "Retention must be at least one day");
+	require_(typeof merged.protect_new_hosts === "boolean", "protect_new_hosts must be a boolean");
+	integer(merged.retention_days, 3650, "Retention");
+	require_(merged.retention_days >= 1, "Retention must be at least one day");
 	require_(
 		policies !== null && typeof policies === "object" && Object.keys(policies).length <= 50,
 		"Invalid policies",
 	);
+	// Ids are object keys in the API, which clients may case-convert: letters and digits only
 	for (const [id, policy] of Object.entries(policies)) {
-		require_(/^[a-z0-9-]{1,40}$/.test(id) && !Object.hasOwn(builtinPolicies, id), `Invalid policy id ${id}`);
+		require_(/^[a-z][a-z0-9]{0,39}$/.test(id) && !Object.hasOwn(builtinPolicies, id), `Invalid policy id ${id}`);
 		onlyKeys(policy, builtinPolicies.recommended, "policy");
 		require_(typeof policy.name === "string" && policy.name.trim() && policy.name.length <= 80, "Invalid name");
 		require_(["prevent", "detect"].includes(policy.mode), "Invalid policy mode");
@@ -167,34 +168,35 @@ export function nginxHost(security, id, { appsec, inspect, caFile }) {
 	const server = [];
 	const name = `npm_sec_${Number(id)}`;
 	if (appsec && inspect && host.waf.enabled) server.push("cp-nano-nginx-attachment on;");
-	const { requestsPerSecond, burst } = host.rateLimit;
-	if (requestsPerSecond) {
-		http.push(`limit_req_zone $binary_remote_addr zone=${name}_req:2m rate=${requestsPerSecond}r/s;`);
+	const { requests_per_second, burst } = host.rate_limit;
+	if (requests_per_second) {
+		http.push(`limit_req_zone $binary_remote_addr zone=${name}_req:2m rate=${requests_per_second}r/s;`);
 		server.push(`limit_req zone=${name}_req${burst ? ` burst=${burst} nodelay` : ""};`, "limit_req_status 429;");
 	}
-	if (host.connectionLimit) {
+	if (host.connection_limit) {
 		http.push(`limit_conn_zone $binary_remote_addr zone=${name}_conn:2m;`);
-		server.push(`limit_conn ${name}_conn ${host.connectionLimit};`, "limit_conn_status 429;");
+		server.push(`limit_conn ${name}_conn ${host.connection_limit};`, "limit_conn_status 429;");
 	}
 	const list = (variable, ranges, fallback, value) => {
 		if (!ranges.length) return;
 		http.push(`geo $${variable} { default ${fallback}; ${ranges.map((range) => `${range} ${value};`).join(" ")} }`);
 		server.push(`if ($${variable}) { return 403; }`);
 	};
-	list(`${name}_deny`, host.ipDeny, 0, 1);
-	list(`${name}_notallowed`, host.ipAllow, 1, 0);
-	if (host.headers.contentTypeOptions) server.push('more_set_headers "X-Content-Type-Options: nosniff";');
-	if (host.headers.frameOptions) server.push(`more_set_headers "X-Frame-Options: ${host.headers.frameOptions}";`);
-	if (host.headers.referrerPolicy) server.push(`more_set_headers "Referrer-Policy: ${host.headers.referrerPolicy}";`);
-	if (host.maxBodyMb) server.push(`client_max_body_size ${host.maxBodyMb}m;`);
-	if (host.verifyBackendTls)
+	list(`${name}_deny`, host.ip_deny, 0, 1);
+	list(`${name}_notallowed`, host.ip_allow, 1, 0);
+	if (host.headers.content_type_options) server.push('more_set_headers "X-Content-Type-Options: nosniff";');
+	if (host.headers.frame_options) server.push(`more_set_headers "X-Frame-Options: ${host.headers.frame_options}";`);
+	if (host.headers.referrer_policy)
+		server.push(`more_set_headers "Referrer-Policy: ${host.headers.referrer_policy}";`);
+	if (host.max_body_mb) server.push(`client_max_body_size ${host.max_body_mb}m;`);
+	if (host.verify_backend_tls)
 		server.push(
 			"proxy_ssl_verify on;",
 			"proxy_ssl_verify_depth 5;",
 			"proxy_ssl_server_name on;",
 			"proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;",
 		);
-	if (host.clientCa && caFile) {
+	if (host.client_ca && caFile) {
 		// Checked per server block, so that plain HTTP cannot be used to get around it
 		http.push(
 			`map "$ssl_client_verify:$request_uri" $${name}_mtls { default 1; "~^SUCCESS:" 0; "~^[^:]*:/\\.well-known/acme-challenge/" 0; }`,
