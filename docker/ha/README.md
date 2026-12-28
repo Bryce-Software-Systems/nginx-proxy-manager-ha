@@ -228,6 +228,26 @@ Checklist:
 - [ ] Back up the database, restore it into an empty one and start with the same key
 - [ ] Watch memory for several days
 
+To back up the bundled staging database:
+
+```bash
+dc exec -T postgres pg_dump -U postgres -d npm -Fc > npm.dump
+```
+
+To restore it, start only the database of a new, empty deployment that uses the same `secrets` directory:
+
+```bash
+dc up -d postgres
+```
+
+Once it is healthy, load the dump and start the proxy. Do not run the migration first:
+
+```bash
+dc exec -T postgres pg_restore -U postgres -d npm --exit-on-error < npm.dump && dc up -d npm
+```
+
+With a different state key the instance stays unhealthy and serves nothing.
+
 ## Importing an existing installation
 
 This covers upstream Nginx Proxy Manager and the open-appsec-integrated one. Not needed for staging. The import runs

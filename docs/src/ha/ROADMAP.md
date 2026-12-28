@@ -48,7 +48,7 @@ Outstanding before production:
 - [ ] Staging on the real hosts: WAN latency and partitions, Tailscale, host loss, real tunnel and load balancer
 - [ ] A real CA (staging first) and a DNS challenge
 - [ ] Import rehearsal with a copy of the real installation, including its policy file and any learning data
-- [ ] Restore of a database backup with the escrowed key
+- [ ] Restore of a real deployment's backup with its escrowed key (rehearsed once in the sandbox with staging data)
 - [ ] Vendor cloud outages of hours or days, and a soak of several days
 - [ ] Publication to Nexus and owner approval
 
