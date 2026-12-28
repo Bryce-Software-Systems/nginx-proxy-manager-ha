@@ -174,3 +174,51 @@ empty `npm` database, owned by the migrator. Convert other engines and verify th
 `access/`, `custom_ssl/` and `letsencrypt/` from the same backup in a private directory on one node. Review custom
 directives and renewal hooks, because they run as code. Set `NPM_IMPORT_NODE` and `NPM_IMPORT_DIR` when running
 `migrate.sh`. Check every host, access list and certificate before cutover.
+
+## Independent hosts with Docker Compose
+
+`compose.yml` runs one instance with the open-appsec agent on any Docker host. Instances never connect to each other.
+Read the [limitations](../../docs/src/ha/WAF.md) first: a starting agent needs outbound access to the vendor cloud.
+
+Build the images from the repository root (after building the frontend):
+
+```bash
+docker build -f docker/Dockerfile --build-arg TARGETPLATFORM=linux/amd64 -t npm-ha:dev .
+```
+
+```bash
+docker build -f docker/appsec/Dockerfile -t npm-appsec:dev .
+```
+
+```bash
+docker build -t npm-tunnel:dev docker/cloudflared
+```
+
+Create the database and the roles `npm_migrator`, `npm_runtime` and `npm_appsec` as above. In `docker/ha`, run
+`./init-secrets.sh secrets admin@example.com`, then copy the database CA to `secrets/npm_database_ca`, replace the
+generated database passwords with the real ones and use the **same `npm_state_key` on every host**. Set `NPM_DB_HOST`
+and `NPM_NODE_NAME`, then migrate once from one host:
+
+```bash
+docker compose --profile migrate run --rm migrate
+```
+
+```bash
+docker compose --profile migrate run --rm grant
+```
+
+```bash
+docker compose up -d
+```
+
+For one self-contained host, create the secrets with `./init-secrets.sh secrets admin@example.com standalone`, set
+`NPM_DB_HOST=postgres` and `NPM_DB_PORT=5432`, and add `-f compose.yml -f compose.standalone.yml` to each command above.
+
+Point load balancers at `http://<host>:8089/health/traffic`. Other checks: `/health/nginx`, `waf`, `api`, `database`,
+`replication` and `upstreams`. Traffic health does not depend on the database. Publish ports 81 and 8089 only on private
+addresses (`NPM_ADMIN_BIND`, `NPM_HEALTH_BIND`).
+
+For Cloudflare Tunnel, put the tunnel token in `secrets/tunnel_token`, set `NPM_REAL_IP_HEADER=CF-Connecting-IP` and
+start with `--profile tunnel`. Run the same tunnel on several hosts for replicas. Each connector stops while its own
+instance fails traffic health. Without the header setting, clients can forge their address with `X-Real-IP`.
+
