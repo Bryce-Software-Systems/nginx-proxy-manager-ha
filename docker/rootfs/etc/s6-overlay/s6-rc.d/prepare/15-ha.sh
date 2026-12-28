@@ -1,7 +1,7 @@
 # HA uses empty per-task tmpfs. Never overwrite standalone assets.
 if [ "${NPM_HA_ENABLED:-false}" = true ]; then
 	umask 077
-	mkdir -p /data/.ha/initial/letsencrypt
+	mkdir -p /data/.ha/initial/letsencrypt /data/.ha/waf
 	if [ ! -L /data/.ha/work ]; then
 		ln -s /data/.ha/initial /data/.ha/work
 	fi

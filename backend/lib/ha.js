@@ -10,8 +10,8 @@ function flag(value, name, fallback) {
 
 export const haEnabled = flag(process.env.NPM_HA_ENABLED, "NPM_HA_ENABLED", false);
 
-// open-appsec inspection, supplied by the agent container next to this one
-export const appsecEnabled = haEnabled && flag(process.env.NPM_APPSEC, "NPM_APPSEC", false);
+// open-appsec inspection by the agent embedded in this image
+export const appsecEnabled = haEnabled && flag(process.env.NPM_APPSEC, "NPM_APPSEC", true);
 
 export function secret(env, name) {
 	const file = env[`${name}__FILE`];

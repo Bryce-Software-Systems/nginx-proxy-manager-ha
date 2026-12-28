@@ -64,7 +64,7 @@ for major in 15 17; do
 	sql "do \$\$ begin insert into fixture_child values (-1); raise exception 'missing FK'; exception when foreign_key_violation then null; end \$\$;"
 	sql "update npm_ha.cluster set schema_version=2"
 	run integration/ha.js incompatible
-	sql "update npm_ha.cluster set schema_version=3"
+	sql "update npm_ha.cluster set schema_version=4"
 	docker exec "$network-$host" cat /tmp/cert | docker exec -i "$network-client" sh -c 'cat >/tmp/ca'
 	runtime() {
 		docker exec -e DB_POSTGRES_USER=runtime -e DB_POSTGRES_HOST="$endpoint" -e DB_POSTGRES_ACQUIRE_TIMEOUT_MS=1500 "${@:2}" "$network-client" node integration/ha.js "$1"

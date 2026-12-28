@@ -1,0 +1,127 @@
+import { builtinPolicies, effectiveHost, SecurityError, validateGlobal, validateHost } from "../appsec/security.js";
+import db, { transactionScope } from "../db.js";
+import errs from "../lib/error.js";
+import { appsecEnabled, haEnabled } from "../lib/ha.js";
+import { eventSummary, nodeStatus, recentEvents } from "../lib/ha-appsec.js";
+import { currentSecurity, protectionSummary } from "../lib/ha-runtime.js";
+import internalAuditLog from "./audit-log.js";
+
+// Security settings live in the HA configuration snapshot, so these endpoints only exist in HA mode
+async function allow(access, permission) {
+	await access.can(permission, "security");
+	if (!haEnabled) throw new errs.ItemNotFoundError("security");
+}
+
+function checked(fn) {
+	try {
+		return fn();
+	} catch (err) {
+		if (err instanceof SecurityError) throw new errs.ValidationError(err.message);
+		throw err;
+	}
+}
+
+async function proxyHost(id) {
+	const host = await db()("proxy_host").where({ id, is_deleted: 0 }).first("id", "domain_names");
+	if (!host) throw new errs.ItemNotFoundError(id);
+	return host;
+}
+
+const domains = (value) => (typeof value === "string" ? JSON.parse(value) : value);
+
+const global = (security) => ({
+	appsec: appsecEnabled,
+	defaults: security.defaults,
+	builtin: builtinPolicies,
+	policies: security.policies,
+	base: security.base,
+});
+
+const hostView = (security, id) => {
+	const { effective, ...settings } = effectiveHost(security, id);
+	return { appsec: appsecEnabled, settings, effective };
+};
+
+const internalSecurity = {
+	get: async (access) => {
+		await allow(access, "settings:get");
+		return global(currentSecurity());
+	},
+
+	update: async (access, data) => {
+		await allow(access, "settings:update");
+		const scope = transactionScope.getStore();
+		const next = checked(() => validateGlobal(data));
+		for (const host of Object.values(scope.security.hosts)) {
+			const used = host.waf?.policy;
+			if (used && !builtinPolicies[used] && !next.policies[used])
+				throw new errs.ValidationError("A policy that is in use cannot be removed");
+		}
+		Object.assign(scope.security, next);
+		await internalAuditLog.add(access, {
+			action: "updated",
+			object_type: "setting",
+			meta: { name: "Security defaults and policies" },
+		});
+		return global(scope.security);
+	},
+
+	getHost: async (access, id) => {
+		await allow(access, "settings:get");
+		await proxyHost(id);
+		return hostView(currentSecurity(), id);
+	},
+
+	updateHost: async (access, id, data) => {
+		await allow(access, "settings:update");
+		const host = await proxyHost(id);
+		const scope = transactionScope.getStore();
+		scope.security.hosts[id] = checked(() => validateHost(data, scope.security));
+		const view = hostView(scope.security, id);
+		await internalAuditLog.add(access, {
+			action: "updated",
+			object_type: "proxy-host",
+			object_id: id,
+			meta: {
+				domain_names: domains(host.domain_names),
+				security: { waf: view.effective.mode, enabled: view.settings.waf.enabled },
+			},
+		});
+		return view;
+	},
+
+	status: async (access) => {
+		await allow(access, "settings:get");
+		const security = currentSecurity();
+		const rows = await db()("proxy_host")
+			.where({ is_deleted: 0 })
+			.orderBy("id")
+			.select("id", "domain_names", "enabled");
+		return {
+			appsec: appsecEnabled,
+			protection: protectionSummary(),
+			nodes: await nodeStatus(db()),
+			events: await eventSummary(db()),
+			hosts: rows.map((row) => {
+				const { waf, effective } = effectiveHost(security, row.id);
+				return {
+					id: row.id,
+					domain_names: domains(row.domain_names),
+					enabled: Boolean(row.enabled),
+					protected: appsecEnabled && waf.enabled && Boolean(row.enabled),
+					mode: effective.mode,
+					policy: effective.name,
+					fail_open: waf.failOpen,
+					exceptions: waf.exceptions.length,
+				};
+			}),
+		};
+	},
+
+	events: async (access, filter) => {
+		await allow(access, "settings:get");
+		return recentEvents(db(), filter);
+	},
+};
+
+export default internalSecurity;

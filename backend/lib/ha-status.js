@@ -1,9 +1,18 @@
 // Publishes this instance's replication state: to PostgreSQL for administrators, and to tmpfs for the health server,
 // which has no database credentials of its own.
-import { renameSync, writeFileSync } from "node:fs";
-import { hostname } from "node:os";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 export const statusFile = "/data/.ha/status.json";
+export const agentFile = "/run/npm-appsec/agent.json";
+
+function agentState() {
+	try {
+		const value = JSON.parse(readFileSync(agentFile, "utf8"));
+		return Date.now() - value.time < 200000 ? value : null;
+	} catch {
+		return null;
+	}
+}
 
 async function upstreams(pool) {
 	const hosts = await pool("proxy_host")
@@ -16,10 +25,9 @@ async function upstreams(pool) {
 }
 
 export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }) {
-	const name = process.env.NPM_NODE_NAME || hostname();
 	let targets = [];
 	let beatAt = 0;
-	return async (revision, problem) => {
+	return async (revision, problem, { appsec, name, summary, bypassed, inspecting }) => {
 		let database = false;
 		let current = false;
 		try {
@@ -37,6 +45,20 @@ export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }
 					healthy: current && !problem,
 					detail: problem,
 				});
+				if (appsec) {
+					const agent = agentState();
+					await heartbeat(pool, {
+						name,
+						kind: "appsec",
+						revision: agent?.revision ?? "0",
+						healthy: Boolean(inspecting && agent?.healthy && !agent.error && !bypassed),
+						detail: bypassed
+							? "Fail-open hosts are not being inspected"
+							: agent
+								? agent.error || (inspecting ? "" : "Inspection probe failed")
+								: "Agent not running",
+					});
+				}
 				await forgetNodes(pool);
 			}
 		} catch {
@@ -49,6 +71,9 @@ export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }
 			current,
 			problem,
 			upstreams: targets,
+			// Traffic health only depends on inspection while a host that fails closed needs it
+			// Before the first configuration is active the answer is not known
+			wafRequired: revision === 0n || summary.failClosed > 0,
 		};
 		try {
 			writeFileSync(file + ".new", JSON.stringify(status), { mode: 0o600 });

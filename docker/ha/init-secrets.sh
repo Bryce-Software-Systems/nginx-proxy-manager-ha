@@ -11,7 +11,7 @@ chmod 700 "$dir"
 # The files are read by unprivileged users inside containers. The directory keeps them private on the host.
 new() { [[ -e $dir/$1 ]] || { cat >"$dir/$1" && chmod 444 "$dir/$1"; }; }
 openssl rand -hex 32 | new npm_state_key
-for name in npm_runtime_password npm_appsec_password npm_migrator_password npm_admin_password; do
+for name in npm_runtime_password npm_migrator_password npm_admin_password; do
 	openssl rand -hex 24 | new "$name"
 done
 echo "$email" | new npm_admin_email

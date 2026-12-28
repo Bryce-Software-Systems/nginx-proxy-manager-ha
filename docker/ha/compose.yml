@@ -14,6 +14,7 @@ x-database: &database
 
 services:
   npm:
+    # One image: NPM, OpenResty, the open-appsec attachment and its inspection agent
     image: "${NPM_IMAGE:-npm-ha:dev}"
     restart: unless-stopped
     environment:
@@ -37,8 +38,12 @@ services:
       - /data:size=512m
       # Separate so that a burst of logging cannot fill the configuration tmpfs
       - /data/logs:size=256m
-    volumes:
-      - appsec-shm:/dev/shm
+      # The embedded agent installs itself here at every start
+      - /etc/cp:exec,size=384m
+      - /var/log/nano_agent:size=128m
+      - /ext/appsec:size=4m
+    # Shared memory between Nginx and the embedded agent, private to this container
+    shm_size: 256m
     ports:
       - "${NPM_HTTP_PORT:-80}:80"
       - "${NPM_HTTPS_PORT:-443}:443"
@@ -52,26 +57,6 @@ services:
       start_period: 120s
       retries: 3
     stop_grace_period: 60s
-
-  appsec:
-    image: "${NPM_APPSEC_IMAGE:-npm-appsec:dev}"
-    restart: unless-stopped
-    init: true
-    environment:
-      <<: *database
-      NPM_NODE_NAME: "${NPM_NODE_NAME:?Set a unique name for this host}"
-      DB_POSTGRES_USER: npm_appsec
-      DB_POSTGRES_PASSWORD__FILE: /run/secrets/npm_appsec_password
-    secrets: [npm_state_key, npm_appsec_password, npm_database_ca]
-    tmpfs:
-      - /ext/appsec:size=4m
-      - /var/log/nano_agent:size=128m
-    volumes:
-      - appsec-shm:/dev/shm
-      - appsec-agent:/etc/cp
-    # Its own network: the learning services inside have no authentication
-    networks: [appsec]
-    stop_grace_period: 40s
 
   # Run once, and again after upgrades that change the schema
   migrate:
@@ -95,7 +80,7 @@ services:
     profiles: [migrate]
     entrypoint: [bash, -ec]
     command:
-      - PGPASSWORD="$$(cat /run/secrets/npm_migrator_password)" psql -v ON_ERROR_STOP=1 -f /sql/runtime.sql -f /sql/appsec.sql
+      - PGPASSWORD="$$(cat /run/secrets/npm_migrator_password)" psql -v ON_ERROR_STOP=1 -f /sql/runtime.sql
     environment:
       PGHOST: "${NPM_DB_HOST:?}"
       PGPORT: "${NPM_DB_PORT:-6432}"
@@ -106,7 +91,6 @@ services:
     secrets: [npm_migrator_password, npm_database_ca]
     volumes:
       - ./runtime.sql:/sql/runtime.sql:ro
-      - ./appsec.sql:/sql/appsec.sql:ro
 
   # Optional Cloudflare Tunnel connector: docker compose --profile tunnel up -d
   tunnel:
@@ -118,19 +102,6 @@ services:
       TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
     secrets: [tunnel_token]
 
-networks:
-  default:
-  appsec:
-
-volumes:
-  # Shared memory between Nginx and the agent, and the agent's installation. Both are held in RAM only.
-  appsec-shm:
-    driver: local
-    driver_opts: {type: tmpfs, device: tmpfs, o: "size=256m"}
-  appsec-agent:
-    driver: local
-    driver_opts: {type: tmpfs, device: tmpfs, o: "size=384m"}
-
 secrets:
   npm_state_key:
     file: "${NPM_SECRETS:-./secrets}/npm_state_key"
@@ -138,8 +109,6 @@ secrets:
     file: "${NPM_SECRETS:-./secrets}/npm_database_ca"
   npm_runtime_password:
     file: "${NPM_SECRETS:-./secrets}/npm_runtime_password"
-  npm_appsec_password:
-    file: "${NPM_SECRETS:-./secrets}/npm_appsec_password"
   npm_migrator_password:
     file: "${NPM_SECRETS:-./secrets}/npm_migrator_password"
   npm_admin_email:

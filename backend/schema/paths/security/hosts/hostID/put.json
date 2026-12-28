@@ -1,0 +1,366 @@
+{
+	"operationId": "updateHostSecurity",
+	"summary": "Update security settings of a proxy host (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "hostID",
+			"required": true,
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"example": 1
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"waf",
+						"rateLimit",
+						"connectionLimit",
+						"ipAllow",
+						"ipDeny",
+						"headers",
+						"maxBodyMb",
+						"verifyBackendTls",
+						"clientCa"
+					],
+					"properties": {
+						"waf": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"enabled",
+								"policy",
+								"mode",
+								"failOpen",
+								"exceptions"
+							],
+							"properties": {
+								"enabled": {
+									"type": "boolean"
+								},
+								"policy": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"mode": {
+									"type": "string",
+									"enum": [
+										"policy",
+										"prevent",
+										"detect"
+									]
+								},
+								"failOpen": {
+									"type": "boolean"
+								},
+								"exceptions": {
+									"type": "array",
+									"maxItems": 100,
+									"items": {
+										"type": "object",
+										"additionalProperties": false,
+										"required": [
+											"type",
+											"value"
+										],
+										"properties": {
+											"type": {
+												"type": "string",
+												"enum": [
+													"url",
+													"sourceIp",
+													"parameter"
+												]
+											},
+											"value": {
+												"type": "string",
+												"maxLength": 512
+											}
+										}
+									}
+								}
+							}
+						},
+						"rateLimit": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"requestsPerSecond",
+								"burst"
+							],
+							"properties": {
+								"requestsPerSecond": {
+									"type": "integer",
+									"minimum": 0
+								},
+								"burst": {
+									"type": "integer",
+									"minimum": 0
+								}
+							}
+						},
+						"connectionLimit": {
+							"type": "integer",
+							"minimum": 0
+						},
+						"ipAllow": {
+							"type": "array",
+							"maxItems": 1000,
+							"items": {
+								"type": "string"
+							}
+						},
+						"ipDeny": {
+							"type": "array",
+							"maxItems": 1000,
+							"items": {
+								"type": "string"
+							}
+						},
+						"headers": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"contentTypeOptions",
+								"frameOptions",
+								"referrerPolicy"
+							],
+							"properties": {
+								"contentTypeOptions": {
+									"type": "boolean"
+								},
+								"frameOptions": {
+									"type": "string"
+								},
+								"referrerPolicy": {
+									"type": "string"
+								}
+							}
+						},
+						"maxBodyMb": {
+							"type": "integer",
+							"minimum": 0
+						},
+						"verifyBackendTls": {
+							"type": "boolean"
+						},
+						"clientCa": {
+							"type": "string",
+							"maxLength": 32768
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"appsec",
+							"settings",
+							"effective"
+						],
+						"properties": {
+							"appsec": {
+								"type": "boolean"
+							},
+							"settings": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"waf",
+									"rateLimit",
+									"connectionLimit",
+									"ipAllow",
+									"ipDeny",
+									"headers",
+									"maxBodyMb",
+									"verifyBackendTls",
+									"clientCa"
+								],
+								"properties": {
+									"waf": {
+										"type": "object",
+										"additionalProperties": false,
+										"required": [
+											"enabled",
+											"policy",
+											"mode",
+											"failOpen",
+											"exceptions"
+										],
+										"properties": {
+											"enabled": {
+												"type": "boolean"
+											},
+											"policy": {
+												"type": [
+													"string",
+													"null"
+												]
+											},
+											"mode": {
+												"type": "string",
+												"enum": [
+													"policy",
+													"prevent",
+													"detect"
+												]
+											},
+											"failOpen": {
+												"type": "boolean"
+											},
+											"exceptions": {
+												"type": "array",
+												"maxItems": 100,
+												"items": {
+													"type": "object",
+													"additionalProperties": false,
+													"required": [
+														"type",
+														"value"
+													],
+													"properties": {
+														"type": {
+															"type": "string",
+															"enum": [
+																"url",
+																"sourceIp",
+																"parameter"
+															]
+														},
+														"value": {
+															"type": "string",
+															"maxLength": 512
+														}
+													}
+												}
+											}
+										}
+									},
+									"rateLimit": {
+										"type": "object",
+										"additionalProperties": false,
+										"required": [
+											"requestsPerSecond",
+											"burst"
+										],
+										"properties": {
+											"requestsPerSecond": {
+												"type": "integer",
+												"minimum": 0
+											},
+											"burst": {
+												"type": "integer",
+												"minimum": 0
+											}
+										}
+									},
+									"connectionLimit": {
+										"type": "integer",
+										"minimum": 0
+									},
+									"ipAllow": {
+										"type": "array",
+										"maxItems": 1000,
+										"items": {
+											"type": "string"
+										}
+									},
+									"ipDeny": {
+										"type": "array",
+										"maxItems": 1000,
+										"items": {
+											"type": "string"
+										}
+									},
+									"headers": {
+										"type": "object",
+										"additionalProperties": false,
+										"required": [
+											"contentTypeOptions",
+											"frameOptions",
+											"referrerPolicy"
+										],
+										"properties": {
+											"contentTypeOptions": {
+												"type": "boolean"
+											},
+											"frameOptions": {
+												"type": "string"
+											},
+											"referrerPolicy": {
+												"type": "string"
+											}
+										}
+									},
+									"maxBodyMb": {
+										"type": "integer",
+										"minimum": 0
+									},
+									"verifyBackendTls": {
+										"type": "boolean"
+									},
+									"clientCa": {
+										"type": "string",
+										"maxLength": 32768
+									}
+								}
+							},
+							"effective": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"policy",
+									"name",
+									"mode",
+									"confidence"
+								],
+								"properties": {
+									"policy": {
+										"type": "string"
+									},
+									"name": {
+										"type": "string"
+									},
+									"mode": {
+										"type": "string"
+									},
+									"confidence": {
+										"type": "string"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

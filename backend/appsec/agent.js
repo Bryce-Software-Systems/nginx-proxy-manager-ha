@@ -1,5 +1,5 @@
-// Sidecar inside the open-appsec agent container. It rebuilds the policy from PostgreSQL into tmpfs, serves learning
-// storage on loopback and applies new policy revisions. The entrypoint starts the agent once the policy file exists.
+// Sidecar of the embedded open-appsec agent. It applies the policy the backend generates, keeps learning data in
+// PostgreSQL and records security events. The agent is started once the first policy is in place.
 import { execFile } from "node:child_process";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
@@ -7,13 +7,20 @@ import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import pg from "pg";
 import { postgresOptions, retryDelay } from "../lib/ha.js";
-import { open, unlock } from "../lib/ha-crypto.js";
-import { renderPolicy } from "./policy.js";
+import { unlock } from "../lib/ha-crypto.js";
+import { createBuffer, parseEvent } from "./events.js";
+import { policyRevision } from "./policy.js";
 import { createStore, prune } from "./store.js";
+import { createTail } from "./tail.js";
 
+// Written by the unprivileged backend; only its content is used
+const source = "/data/.ha/waf/local_policy.yaml";
 const policyFile = "/ext/appsec/local_policy.yaml";
+// Written here, read by the backend. Root owned, so the backend cannot redirect these writes.
+const statusFile = "/run/npm-appsec/agent.json";
 const run = promisify(execFile);
 const log = (message) => console.log(`[npm-appsec] ${message}`);
+const node = process.env.NPM_NODE_NAME || hostname();
 
 const options = postgresOptions(process.env);
 const pool = new pg.Pool({
@@ -23,28 +30,31 @@ const pool = new pg.Pool({
 	password: options.password,
 	database: options.name,
 	ssl: options.ssl,
-	max: options.pool.max,
+	max: 3,
 	connectionTimeoutMillis: options.connectionTimeoutMillis,
 	query_timeout: 30000,
 });
 pool.on("error", (err) => log(`Database connection lost (${err.code || err.name})`));
 const query = (text, values) => pool.query(text, values);
 
-let applied = 0n;
-let failed = 0n;
-let detail = "starting";
+const status = { revision: "0", healthy: false, error: "starting" };
+let applied = "";
+let rejected = "";
 
-async function fetchPolicy() {
-	const { rows } = await query("SELECT revision, payload FROM npm_ha.appsec_policy");
-	if (!rows.length) throw new Error("No policy");
-	const revision = BigInt(rows[0].revision);
-	return { revision, render: () => renderPolicy(open("appsec-policy:" + revision, rows[0].payload).yaml) };
+function replace(file, text, mode) {
+	writeFileSync(`${file}.new`, text, { mode });
+	renameSync(`${file}.new`, file);
 }
 
-function write(text) {
-	writeFileSync(policyFile + ".new", text, { mode: 0o600 });
-	renameSync(policyFile + ".new", policyFile);
-}
+const publish = () => replace(statusFile, JSON.stringify({ ...status, time: Date.now() }), 0o644);
+
+const read = (file) => {
+	try {
+		return readFileSync(file, "utf8");
+	} catch {
+		return "";
+	}
+};
 
 async function applyFile() {
 	// open-appsec-ctl exits non-zero even after success, so read its output
@@ -54,80 +64,112 @@ async function applyFile() {
 	return /New policy applied|Policy didn't changed/.test(result.stdout ?? "");
 }
 
+const body = (text) => text.replace(/^#.*\n/gm, "");
+
 async function update() {
-	const next = await fetchPolicy();
-	if (next.revision < applied) throw new Error("Policy history regressed");
-	if (next.revision === applied || next.revision === failed) return;
-	const previous = readFileSync(policyFile, "utf8");
-	try {
-		write(next.render());
-		if (!(await applyFile())) throw new Error("open-appsec rejected the policy");
-		applied = next.revision;
-		detail = "";
-		log(`Applied policy revision ${applied}`);
-	} catch (err) {
-		failed = next.revision;
-		detail = `policy revision ${next.revision} rejected`;
-		log(`${detail}: ${err.message}. Keeping revision ${applied}.`);
-		write(previous);
-		await applyFile();
+	const next = read(source);
+	if (!next) return;
+	const revision = policyRevision(next);
+	if (body(next) === body(applied)) {
+		status.revision = revision;
+		status.error = "";
+		return;
 	}
+	if (body(next) === body(rejected)) return;
+	replace(policyFile, next, 0o600);
+	if (await applyFile()) {
+		applied = next;
+		rejected = "";
+		status.revision = revision;
+		status.error = "";
+		log(`Applied policy of revision ${revision}`);
+		return;
+	}
+	rejected = next;
+	status.error = `Policy of revision ${revision} was rejected`;
+	log(`${status.error}. Keeping the previous policy.`);
+	replace(policyFile, applied, 0o600);
+	await applyFile();
 }
 
 // The orchestration service records the time of the last policy it loaded successfully
 function enforcing() {
 	try {
-		const status = JSON.parse(readFileSync("/etc/cp/conf/orchestration_status.json", "utf8"));
-		return Boolean(status["Last policy update"]) && status["Last policy update"] !== "None";
+		const value = JSON.parse(readFileSync("/etc/cp/conf/orchestration_status.json", "utf8"));
+		return Boolean(value["Last policy update"]) && value["Last policy update"] !== "None";
 	} catch {
 		return false;
 	}
 }
 
-const heartbeat = () =>
-	query(
-		`INSERT INTO npm_ha.node (name, kind, revision, healthy, detail) VALUES ($1, 'appsec', $2, $3, $4)
-		ON CONFLICT (name, kind) DO UPDATE SET revision = excluded.revision, healthy = excluded.healthy,
-		detail = excluded.detail, seen_at = now()`,
-		[process.env.NPM_NODE_NAME || hostname(), applied.toString(), enforcing() && !detail, detail],
-	);
+const buffer = createBuffer();
+const tail = createTail("/var/log/nano_agent", /^cp-nano-http-transaction-handler\.log/, (line) =>
+	buffer.add(parseEvent(line)),
+);
 
-// Initial policy. A cold container waits here for PostgreSQL.
+async function flush() {
+	const { rows, dropped } = buffer.take();
+	if (dropped) log(`${dropped} security events were not recorded: buffer full`);
+	if (!rows.length) return;
+	const columns = ["time", "node", "host", "action", "incident", "severity", "source_ip", "method", "path"];
+	columns.push("matched", "count");
+	const values = [];
+	const tuples = rows.map((row) => {
+		const start = values.length;
+		values.push(...columns.map((column) => (column === "node" ? node : row[column])));
+		return `(${columns.map((_, i) => `$${start + i + 1}`).join(",")})`;
+	});
+	try {
+		await query(`INSERT INTO npm_ha.security_event (${columns.join(",")}) VALUES ${tuples.join(",")}`, values);
+	} catch (err) {
+		buffer.restore(rows);
+		throw err;
+	}
+}
+
+// Initial state. A cold container waits here for PostgreSQL and for the backend's first policy.
+publish();
 for (let attempt = 0; ; attempt++) {
 	try {
 		const {
 			rows: [cluster],
 		} = await query("SELECT cluster_id FROM npm_ha.cluster");
 		unlock(cluster.cluster_id);
-		const first = await fetchPolicy();
-		write(first.render());
-		applied = first.revision;
-		detail = "";
 		break;
 	} catch (err) {
-		log(`Waiting for PostgreSQL and a valid policy (${err.code || err.message})`);
+		log(`Waiting for PostgreSQL (${err.code || err.message})`);
 		await delay(retryDelay(attempt));
 	}
 }
+while (!read(source)) await delay(1000);
+applied = read(source);
+replace(policyFile, applied, 0o600);
+status.revision = policyRevision(applied);
 
-createStore({ query, log }).listen(80, "127.0.0.1", () => {
+createStore({ query, syncPort: 8191, log }).listen(8190, "127.0.0.1", () => {
 	log("Learning storage ready");
 	writeFileSync("/tmp/npm-appsec-ready", "");
 });
 
+let flushAt = 0;
 let pruneAt = 0;
-let agentStarted = false;
 for (;;) {
-	await delay(5000);
+	await delay(2000);
 	try {
-		agentStarted ||= enforcing();
-		if (agentStarted) await update();
-		await heartbeat();
+		tail();
+		status.healthy = enforcing();
+		if (status.healthy) await update();
+		else status.error = "No policy loaded yet";
+		publish();
+		if (Date.now() > flushAt) {
+			flushAt = Date.now() + 10000;
+			await flush();
+		}
 		if (Date.now() > pruneAt) {
-			await prune(query);
 			pruneAt = Date.now() + 86400000;
+			await prune(query);
 		}
 	} catch (err) {
-		log(`PostgreSQL or policy unavailable (${err.code || err.message}). Keeping the loaded policy.`);
+		log(`Sidecar error (${err.code || err.message}). The loaded policy stays active.`);
 	}
 }

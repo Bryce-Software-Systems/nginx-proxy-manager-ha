@@ -1,0 +1,132 @@
+{
+	"operationId": "getSecurity",
+	"summary": "Security defaults and policies (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"appsec",
+							"defaults",
+							"builtin",
+							"policies",
+							"base"
+						],
+						"properties": {
+							"appsec": {
+								"type": "boolean"
+							},
+							"defaults": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"protectNewHosts",
+									"policy",
+									"retentionDays"
+								],
+								"properties": {
+									"protectNewHosts": {
+										"type": "boolean"
+									},
+									"policy": {
+										"type": "string"
+									},
+									"retentionDays": {
+										"type": "integer",
+										"minimum": 1,
+										"maximum": 3650
+									}
+								}
+							},
+							"builtin": {
+								"type": "object",
+								"additionalProperties": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"name",
+										"mode",
+										"confidence"
+									],
+									"properties": {
+										"name": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 80
+										},
+										"mode": {
+											"type": "string",
+											"enum": [
+												"prevent",
+												"detect"
+											]
+										},
+										"confidence": {
+											"type": "string",
+											"enum": [
+												"critical",
+												"high",
+												"medium"
+											]
+										}
+									}
+								}
+							},
+							"policies": {
+								"type": "object",
+								"additionalProperties": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"name",
+										"mode",
+										"confidence"
+									],
+									"properties": {
+										"name": {
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 80
+										},
+										"mode": {
+											"type": "string",
+											"enum": [
+												"prevent",
+												"detect"
+											]
+										},
+										"confidence": {
+											"type": "string",
+											"enum": [
+												"critical",
+												"high",
+												"medium"
+											]
+										}
+									}
+								}
+							},
+							"base": {
+								"type": "string"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

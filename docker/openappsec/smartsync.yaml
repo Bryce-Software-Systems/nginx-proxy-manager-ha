@@ -1,7 +1,7 @@
-# Upstream smartsync configuration, moved off port 80 where the PostgreSQL storage adapter listens
+# Upstream smartsync configuration on ports unlikely to collide with proxy streams
 server:
-  port: 8080
-  alternative_port: 8081
+  port: 8191
+  alternative_port: 8192
   timeout: "15s"
   configurationServer: ""
 log:

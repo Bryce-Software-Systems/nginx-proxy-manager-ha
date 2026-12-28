@@ -1,53 +1,163 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync, renameSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { load } from "js-yaml";
-import { canaryHost, defaultPolicy, PolicyError, parsePolicy, renderPolicy } from "../appsec/policy.js";
+import { createBuffer, parseEvent } from "../appsec/events.js";
+import { canaryHost, defaultPolicy, PolicyError, parsePolicy, policyHeader, policyRevision } from "../appsec/policy.js";
+import {
+	defaultHost,
+	defaultSecurity,
+	nginxHost,
+	renderSecurityPolicy,
+	SecurityError,
+	validateGlobal,
+	validateHost,
+} from "../appsec/security.js";
 import { createStore, objectKey } from "../appsec/store.js";
+import { createTail } from "../appsec/tail.js";
 import { unlock } from "../lib/ha-crypto.js";
 import { createProbes } from "../lib/ha-health.js";
 import { bypassesInspection, instanceConf } from "../lib/ha-nginx.js";
+import { applySecurity } from "../lib/ha-security.js";
 
-test("every rendered policy carries an enforcing canary rule", () => {
-	const doc = load(renderPolicy(defaultPolicy.replaceAll("prevent-learn", "detect-learn")));
-	const rule = doc.policies["specific-rules"].at(-1);
-	assert.equal(rule.host, canaryHost);
-	assert.equal(rule.mode, "prevent");
-	assert.ok(doc.practices.some((item) => item.name === canaryHost));
-	assert.ok(doc["custom-responses"].some((item) => item.name === canaryHost));
+const secured = () => {
+	const security = defaultSecurity();
+	security.hosts[1] = validateHost(
+		{
+			waf: { enabled: true, mode: "detect", exceptions: [{ type: "url", value: "/upload" }] },
+			rateLimit: { requestsPerSecond: 5, burst: 10 },
+			ipDeny: ["203.0.113.0/24"],
+		},
+		security,
+	);
+	return security;
+};
+
+test("policy has a rule per protected domain and an enforcing canary", () => {
+	const doc = load(
+		renderSecurityPolicy(secured(), [
+			{ id: 1, domains: ["a.test", "b.test"] },
+			{ id: 2, domains: ["c.test"] },
+		]),
+	);
+	const rules = doc.policies["specific-rules"];
+	assert.deepEqual(
+		rules.map((rule) => rule.host),
+		["a.test", "b.test", canaryHost],
+	);
+	assert.equal(rules[0].mode, "detect-learn");
+	assert.deepEqual(rules[0].exceptions, ["npm-exception-1-0"]);
+	assert.deepEqual(doc.exceptions[0], { name: "npm-exception-1-0", action: "accept", url: ["/upload"] });
+	assert.equal(rules.at(-1).mode, "prevent");
+	assert.equal(policyRevision(policyHeader(7) + "policies: {}"), "7");
 });
 
-test("rejects unusable policies", () => {
+test("rejects unusable base policies and settings", () => {
 	for (const text of [
 		"",
 		"policies: [",
 		"policies: {}",
+		`apiVersion: v1beta2\n${defaultPolicy}`,
 		defaultPolicy.replace("- webapp-default-practice", "- missing-practice"),
-		defaultPolicy.replace("mode: prevent-learn", "mode: sometimes"),
-		defaultPolicy.replace("name: webapp-default-practice", `name: ${canaryHost}`),
-		defaultPolicy.replace("specific-rules: []", `specific-rules:\n    - host: ${canaryHost}`),
+		defaultPolicy.replace("name: webapp-default-practice", "name: npm-mine"),
 		defaultPolicy.replace("    web-attacks:", "    rate-limit:\n      rules:\n        - uri: /\n    web-attacks:"),
 	])
 		assert.throws(() => parsePolicy(text), PolicyError);
+	const security = defaultSecurity();
+	for (const host of [
+		{ unknown: 1 },
+		{ waf: { enabled: "yes" } },
+		{ waf: { policy: "nope" } },
+		{ waf: { exceptions: [{ type: "url", value: "no-slash" }] } },
+		{ ipDeny: ["10.0.0.0/8; include /etc/passwd"] },
+		{ headers: { frameOptions: 'DENY"; evil' } },
+		{ clientCa: "not a certificate" },
+		{ rateLimit: { requestsPerSecond: -1 } },
+	])
+		assert.throws(() => validateHost(host, security), SecurityError, JSON.stringify(host));
+	assert.throws(
+		() => validateGlobal({ defaults: { policy: "missing" }, policies: {}, base: defaultPolicy }),
+		SecurityError,
+	);
 });
 
-test("instance configuration adds the canary only with WAF and always serves a health endpoint", () => {
-	const base = "events {\n}\nhttp {\n\tsendfile on;\n}\n";
+test("generates directives and switches inspection per host", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "npm-sec-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	mkdirSync(join(dir, "compiled", "proxy_host"), { recursive: true });
+	const file = join(dir, "compiled", "proxy_host", "1.conf");
+	const conf = "server {\n  server_name a.test b.test;\n}\n";
+	writeFileSync(file, conf);
+	let summary = applySecurity(dir, secured(), { appsec: true });
+	assert.deepEqual(summary, { protected: 1, failOpen: [], failClosed: 1 });
+	assert.match(readFileSync(file, "utf8"), /cp-nano-nginx-attachment on;\n\s+limit_req zone=npm_sec_1_req burst=10/);
+	assert.match(readFileSync(join(dir, "compiled", "security.http"), "utf8"), /geo \$npm_sec_1_deny/);
+	writeFileSync(file, conf);
+	summary = applySecurity(dir, secured(), { appsec: true, bypass: new Set([1]) });
+	assert.ok(!readFileSync(file, "utf8").includes("cp-nano"));
+	assert.deepEqual(nginxHost(defaultSecurity(), 2, { appsec: true, inspect: true }), { http: [], server: [] });
+	assert.equal(defaultHost().waf.enabled, false);
+});
+
+test("instance configuration keeps inspection off except where enabled", () => {
+	const base = "events {\n}\nhttp {\n\treal_ip_header X-Real-IP;\n}\n";
 	const plain = instanceConf(base, false);
-	assert.ok(!plain.includes(canaryHost));
-	assert.ok(plain.includes("127.0.0.2:8091"));
-	const waf = instanceConf(base, true);
-	assert.ok(waf.includes(`server_name ${canaryHost};`));
+	assert.ok(!plain.includes("cp-nano") && plain.includes("127.0.0.2:8091"));
+	const waf = instanceConf(base, true, undefined, "/x/security.http");
+	assert.ok(waf.includes("cp-nano-nginx-attachment off;") && waf.includes("include /x/security.http;"));
+	assert.ok(waf.includes(`server_name ${canaryHost};`) && waf.includes("127.0.0.3:80"));
+	assert.ok(instanceConf(base, false, "CF-Connecting-IP").includes("real_ip_header CF-Connecting-IP;"));
+	assert.throws(() => instanceConf(base, false, "a; include /x"));
 	assert.throws(() => instanceConf("events {}", true));
-	const conf = "http {\n\treal_ip_header X-Real-IP;\n}\n";
-	assert.ok(instanceConf(conf, false, "CF-Connecting-IP").includes("real_ip_header CF-Connecting-IP;"));
-	assert.throws(() => instanceConf(conf, false, "a; include /x"));
+	assert.ok(bypassesInspection('"cp-nano-nginx-attachment" off;'));
+	assert.ok(!bypassesInspection("proxy_set_header Host $host;"));
 });
 
-test("detects directives that would skip inspection", () => {
-	assert.ok(bypassesInspection('"cp-nano-nginx-attachment" off;'));
-	assert.ok(bypassesInspection("ngx_cp_async_mode on;"));
-	assert.ok(!bypassesInspection("proxy_set_header Host $host;"));
+test("events are reduced, redacted and aggregated", () => {
+	const line = `x {"eventTime": "2026-01-02T03:04:05.000","eventName": "Web Request","eventSeverity": "Critical","eventAudience": "Security","eventData": {"securityAction": "Prevent","httpHostName": "a.test","httpUriPath": "/reset/abcdefghijklmnopqrstuvwxyz0123456789?token=secret","waapIncidentType": "SQL Injection","matchedSample": "password=hunter2","matchedLocation": "url parameter","matchedParameter": "id","sourceIP": "203.0.113.9","httpMethod": "GET","httpRequestHeaders": "Cookie: s=1"}}`;
+	const event = parseEvent(line);
+	assert.equal(event.path, "/reset/[redacted]");
+	assert.equal(event.matched, "url parameter: id");
+	assert.ok(!/hunter2|secret|Cookie/.test(JSON.stringify(event)));
+	assert.equal(parseEvent("not json"), null);
+	const buffer = createBuffer(1);
+	buffer.add(event);
+	buffer.add(event);
+	buffer.add({ ...event, host: "other" });
+	const batch = buffer.take();
+	assert.equal(batch.rows[0].count, 2);
+	assert.equal(batch.dropped, 1);
+});
+
+test("log tail follows appends and rotation", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "npm-tail-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const lines = [];
+	const read = createTail(dir, /^a\.log/, (line) => lines.push(line));
+	writeFileSync(join(dir, "a.log"), "one\ntw");
+	read();
+	appendFileSync(join(dir, "a.log"), "o\n");
+	read();
+	renameSync(join(dir, "a.log"), join(dir, "a.log.1"));
+	writeFileSync(join(dir, "a.log"), "three\n");
+	read();
+	assert.deepEqual(lines.sort(), ["one", "three", "two"]);
+});
+
+test("traffic health ignores the database and fails when required inspection does", async () => {
+	let blocked = 403;
+	const get = async (options) => (options.port === 80 && options.path.includes("UNION") ? blocked : 200);
+	let status = null;
+	const probes = createProbes({ appsec: true, status: () => status, get });
+	assert.equal((await probes.traffic()).code, 200);
+	assert.equal((await probes.database()).code, 503);
+	blocked = 200; // inspection bypassed
+	assert.deepEqual((await probes.traffic()).body.checks, { nginx: true, waf: false });
+	status = { wafRequired: false, time: 0 };
+	assert.equal((await probes.traffic()).code, 200);
 });
 
 test("learning storage encrypts objects and speaks the shared storage API", async (t) => {
@@ -73,20 +183,7 @@ test("learning storage encrypts objects and speaks the shared storage API", asyn
 	assert.deepEqual(Buffer.from(await (await fetch(`${url}t1//a.data`)).arrayBuffer()), body);
 	assert.match(await (await fetch(`${url}?list-type=2&prefix=t1/`)).text(), /<Key>t1\/a\.data<\/Key>/);
 	assert.equal((await fetch(`${url}t1/missing`)).status, 404);
-	assert.equal((await fetch(`${url}t1/a.data`, { method: "DELETE" })).status, 405);
 	rows.set("t1/b.data", rows.get("t1/a.data"));
 	assert.equal((await fetch(`${url}t1/b.data`)).status, 503, "ciphertext is bound to its key");
 	assert.equal(objectKey("//x///y"), "x/y");
-});
-
-test("traffic health ignores the database and fails when inspection does", async () => {
-	let blocked = 403;
-	const get = async (options) => (options.port === 80 && options.path.includes("UNION") ? blocked : 200);
-	const probes = createProbes({ appsec: true, status: () => null, get });
-	assert.equal((await probes.traffic()).code, 200);
-	assert.equal((await probes.database()).code, 503);
-	assert.equal((await probes.replication()).code, 503);
-	blocked = 200; // inspection bypassed
-	assert.deepEqual((await probes.traffic()).body.checks, { nginx: true, waf: false });
-	assert.equal((await createProbes({ appsec: false, status: () => null, get }).traffic()).code, 200);
 });

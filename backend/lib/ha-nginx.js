@@ -14,15 +14,24 @@ const health = `  server {
   }
 `;
 
-const inspected = `  server {
+// Inspection is off unless a server switches it on. The canary proves this instance's agent is enforcing; the
+// 127.0.0.3 server carries the agent's learning storage requests, which only use port 80.
+const inspected = `  cp-nano-nginx-attachment off;
+  server {
     listen 127.0.0.2:80;
     server_name ${canaryHost};
+    cp-nano-nginx-attachment on;
     access_log off;
     location / { proxy_pass http://127.0.0.2:8091; }
   }
   server {
+    listen 127.0.0.3:80;
+    access_log off;
+    client_max_body_size 32m;
+    location /api/ { proxy_pass http://127.0.0.1:8190; proxy_set_header Host $host; }
+  }
+  server {
     listen 127.0.0.2:8091;
-    cp-nano-nginx-attachment off;
     access_log off;
     location / { return 200 "ok\\n"; }
   }
@@ -36,7 +45,8 @@ function realIp(conf, header) {
 	return conf.replace("real_ip_header X-Real-IP;", `real_ip_header ${header};`);
 }
 
-export function instanceConf(conf, appsec, header) {
+export function instanceConf(conf, appsec, header, securityFile) {
 	if (!/^http \{$/m.test(conf)) throw new Error("Unexpected nginx.conf layout");
-	return realIp(conf, header).replace(/^http \{$/m, (line) => `${line}\n${appsec ? inspected : health}`);
+	const include = securityFile ? `  include ${securityFile};\n` : "";
+	return realIp(conf, header).replace(/^http \{$/m, (line) => `${line}\n${include}${appsec ? inspected : health}`);
 }

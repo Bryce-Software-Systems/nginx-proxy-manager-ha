@@ -1,14 +1,18 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import { hostname } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
+import { defaultSecurity, effectiveHost } from "../appsec/security.js";
 import db, { transactionScope } from "../db.js";
 import { global as logger } from "../logger.js";
 import errs from "./error.js";
 import { appsecEnabled } from "./ha.js";
-import { forgetNodes, heartbeat } from "./ha-appsec.js";
+import { forgetNodes, heartbeat, pruneEvents } from "./ha-appsec.js";
 import { open, seal, unlock } from "./ha-crypto.js";
 import { capture, discard, point, stage, validate } from "./ha-files.js";
+import { createProbes } from "./ha-health.js";
 import { bypassesInspection } from "./ha-nginx.js";
+import { policyFor } from "./ha-security.js";
 import { checkWriter, verifySchema } from "./ha-schema.js";
 import { createReporter } from "./ha-status.js";
 
@@ -19,7 +23,24 @@ let queue = Promise.resolve();
 let stopping = false;
 let pending = 0;
 let timer;
+// Security settings, protection summary and fail-open state of the active generation
+let security = defaultSecurity();
+let summary = { protected: 0, failOpen: [], failClosed: 0 };
+let bypassed = false;
 const failed = new Error("Request rejected");
+const policyPath = "/data/.ha/waf/local_policy.yaml";
+
+export const currentSecurity = () => transactionScope.getStore()?.security ?? security;
+export const protectionSummary = () => ({ ...summary, bypassed });
+
+// The agent sidecar applies whatever is here
+function publishPolicy(dir, next) {
+	const policy = policyFor(dir, next);
+	if (!policy) return;
+	fs.mkdirSync("/data/.ha/waf", { recursive: true, mode: 0o700 });
+	fs.writeFileSync(`${policyPath}.new`, policy, { mode: 0o600 });
+	fs.renameSync(`${policyPath}.new`, policyPath);
+}
 
 function serial(fn) {
 	const result = queue.then(fn);
@@ -29,6 +50,7 @@ function serial(fn) {
 
 async function activate(dir, next) {
 	const previous = active;
+	publishPolicy(dir, next);
 	point("live", dir);
 	try {
 		if (fs.statSync("/run/nginx/nginx.pid", { throwIfNoEntry: false })?.size) {
@@ -97,15 +119,65 @@ async function sync() {
 	const state = open("state:" + row.revision, row.payload);
 	const dir = stage(state);
 	try {
-		await validate(dir);
+		const nextSecurity = state.security ?? defaultSecurity();
+		const result = await validate(dir, nextSecurity, { bypass: bypassFor(nextSecurity) });
 		if (
 			(await checkWriter()) !== identity ||
 			(await pool("npm_ha.state").first("revision")).revision !== row.revision
 		)
 			throw new Error("HA state changed during validation");
 		await activate(dir, row.revision);
+		security = nextSecurity;
+		summary = result;
 	} catch (err) {
 		discard(dir);
+		throw err;
+	}
+}
+
+// Hosts that chose to fail open are compiled without inspection while this instance's agent is unable to inspect
+function bypassFor(value) {
+	if (!bypassed) return undefined;
+	return new Set(
+		Object.keys(value.hosts)
+			.filter((id) => effectiveHost(value, id).waf.failOpen)
+			.map(Number),
+	);
+}
+
+async function recompile() {
+	const row = await db()("npm_ha.state").first();
+	if (BigInt(row.revision) !== revision) return false;
+	const state = open("state:" + row.revision, row.payload);
+	const dir = stage(state);
+	try {
+		await validate(dir, security, { bypass: bypassFor(security) });
+		await activate(dir, row.revision);
+		return true;
+	} catch (err) {
+		discard(dir);
+		throw err;
+	}
+}
+
+const probes = createProbes({ appsec: true, status: () => null });
+let unhealthy = 0;
+let inspecting = false;
+
+async function watchInspection() {
+	if (!appsecEnabled) return;
+	const healthy = (await probes.waf()).code === 200;
+	inspecting = healthy;
+	unhealthy = healthy ? 0 : unhealthy + 1;
+	const wanted = summary.failOpen.length > 0 && (bypassed ? !healthy : unhealthy >= 2);
+	if (wanted === bypassed) return;
+	bypassed = wanted;
+	try {
+		if (!(await recompile())) bypassed = !wanted;
+		else if (wanted) logger.warn("WAF unavailable: inspection is off for hosts set to fail open");
+		else logger.info("WAF available again: inspection restored");
+	} catch (err) {
+		bypassed = !wanted;
 		throw err;
 	}
 }
@@ -137,10 +209,22 @@ export async function reserveOrder() {
 	return scope.operation;
 }
 
+// Applies the global default to proxy hosts created by this change, and forgets deleted ones
+function protectNewHosts(value, before, after) {
+	const id = (name) => /^nginx\/proxy_host\/(\d+)\.conf$/.exec(name)?.[1];
+	for (const name of Object.keys(after)) {
+		const host = id(name);
+		if (host && !before[name] && !value.hosts[host] && value.defaults.protectNewHosts)
+			value.hosts[host] = { waf: { enabled: true } };
+	}
+}
+
 async function mutate(fn, scheduled = false) {
 	const pool = db();
 	let dir;
 	let next;
+	let nextSecurity;
+	let nextSummary;
 	try {
 		await pool.transaction(async (trx) => {
 			await trx.raw("SET LOCAL lock_timeout = '8s'");
@@ -157,7 +241,8 @@ async function mutate(fn, scheduled = false) {
 			const state = open("state:" + row.revision, row.payload);
 			dir = stage(state);
 			point("work", dir);
-			const scope = { pool, trx };
+			const before = state.security ?? defaultSecurity();
+			const scope = { pool, trx, security: structuredClone(before) };
 			await transactionScope.run(scope, fn);
 			if (scope.operation) {
 				await trx("npm_ha.challenge").where({ operation: scope.operation }).delete();
@@ -165,14 +250,24 @@ async function mutate(fn, scheduled = false) {
 					throw new Error("Lost ACME ownership");
 			}
 			const files = capture(dir);
-			if (JSON.stringify(files) === JSON.stringify(state.files)) return;
-			await validate(dir);
+			protectNewHosts(scope.security, state.files, files);
+			if (
+				JSON.stringify(files) === JSON.stringify(state.files) &&
+				JSON.stringify(scope.security) === JSON.stringify(before)
+			)
+				return;
+			nextSecurity = scope.security;
+			nextSummary = await validate(dir, nextSecurity, { bypass: bypassFor(nextSecurity) });
 			next = (BigInt(row.revision) + 1n).toString();
-			const payload = seal("state:" + next, { keys: state.keys, files });
+			const payload = seal("state:" + next, { keys: state.keys, files, security: nextSecurity });
 			if ((await trx("npm_ha.state").where({ revision: row.revision }).update({ revision: next, payload })) !== 1)
 				throw new Error("Lost revision fence");
 		});
-		if (next) await activate(dir, next);
+		if (next) {
+			await activate(dir, next);
+			security = nextSecurity;
+			summary = nextSummary;
+		}
 	} finally {
 		if (dir && active !== dir) {
 			point("work", active);
@@ -183,13 +278,16 @@ async function mutate(fn, scheduled = false) {
 
 export function reconcile(renew) {
 	let checkAt = 0;
+	let pruneAt = 0;
 	const report = createReporter({ db, heartbeat, forgetNodes });
+	const name = process.env.NPM_NODE_NAME || hostname();
 	async function poll() {
 		let problem = "";
 		try {
 			await serial(async () => {
 				if (stopping || (await checkWriter()) !== identity) return;
 				await sync();
+				await watchInspection();
 				if (Date.now() > checkAt) {
 					checkAt = Date.now() + 60000;
 					await mutate(renew, true);
@@ -199,7 +297,11 @@ export function reconcile(renew) {
 			problem = err.code || err.name;
 			logger.warn(`HA writer or candidate unavailable (${problem}). Retaining active generation.`);
 		}
-		await report(revision, problem);
+		await report(revision, problem, { appsec: appsecEnabled, name, summary, bypassed, inspecting });
+		if (Date.now() > pruneAt) {
+			pruneAt = Date.now() + 3600000;
+			await pruneEvents(db(), security.defaults.retentionDays).catch(() => {});
+		}
 		if (!stopping) timer = setTimeout(poll, 2000);
 	}
 	timer = setTimeout(poll, 2000);

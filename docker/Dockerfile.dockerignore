@@ -12,3 +12,4 @@ backend/*.log
 !frontend/dist/**
 !docker/openappsec/
 !docker/openappsec/**
+!docker/openappsec/start-agent.sh

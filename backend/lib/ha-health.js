@@ -49,7 +49,8 @@ export function createProbes({ appsec, status, get = httpStatus, tcp = reachable
 		// Whether this instance should receive traffic. Deliberately independent of the database.
 		traffic: async () => {
 			const checks = { nginx: await nginx() };
-			if (appsec) checks.waf = await waf();
+			// Required unless the backend has reported that no host needs it
+			if (appsec && status()?.wafRequired !== false) checks.waf = await waf();
 			return result(Object.values(checks).every(Boolean), { checks });
 		},
 		nginx: async () => result(await nginx()),

@@ -3,9 +3,13 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } fr
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { defaultSecurity } from "../appsec/security.js";
+import { parsePolicy } from "../appsec/policy.js";
+import { objectKey, sealObject } from "../appsec/store.js";
 import { appsecEnabled } from "./ha.js";
 import { open, protect, protectedFields, seal, unlock } from "./ha-crypto.js";
 import { bypassesInspection, instanceConf } from "./ha-nginx.js";
+import { applySecurity } from "./ha-security.js";
 
 const base = "/data/.ha";
 const directories = ["nginx", "access", "custom_ssl", "letsencrypt"];
@@ -117,7 +121,30 @@ export async function initializeState(trx, identity) {
 			await trx(table).where({ id }).update(fields);
 		}
 	}
-	await trx("npm_ha.state").insert({ payload: seal("state:1", { keys: pair, files }) });
+	const security = importSecurity(source);
+	await trx("npm_ha.state").insert({ payload: seal("state:1", { keys: pair, files, security }) });
+	await importLearning(trx, source);
+}
+
+// An existing local_policy.yaml becomes the base policy
+function importSecurity(source) {
+	const file = source && path.join(source, "local_policy.yaml");
+	if (!file || !fs.existsSync(file)) return defaultSecurity();
+	const base = fs.readFileSync(file, "utf8");
+	parsePolicy(base);
+	return defaultSecurity(base);
+}
+
+// Learning data from an upstream smartsync-shared-files volume (its /db directory)
+async function importLearning(trx, source) {
+	const storage = source && path.join(source, "appsec-storage");
+	if (!storage || !fs.existsSync(storage)) return;
+	for (const entry of fs.readdirSync(storage, { recursive: true, withFileTypes: true })) {
+		if (!entry.isFile()) continue;
+		const file = path.join(entry.parentPath, entry.name);
+		const key = objectKey(path.relative(storage, file));
+		await trx("npm_ha.appsec_object").insert({ key, data: sealObject(key, fs.readFileSync(file)) });
+	}
 }
 
 export function point(name, dir) {
@@ -152,8 +179,10 @@ export function discard(dir) {
 	if (dir?.startsWith(base + "/rev-")) fs.rmSync(dir, { recursive: true, force: true });
 }
 
-export async function validate(dir) {
+// Builds and tests the configuration Nginx will run from this generation. Returns a summary of its protection.
+export async function validate(dir, security = defaultSecurity(), { bypass } = {}) {
 	// Pin paths used by running workers to this generation, including dynamic ACL lookups.
+	fs.rmSync(dir + "/compiled", { recursive: true, force: true });
 	fs.cpSync(dir + "/nginx", dir + "/compiled", { recursive: true });
 	for (const name of fs.readdirSync(dir + "/compiled", { recursive: true })) {
 		if (!name.endsWith(".conf")) continue;
@@ -172,8 +201,15 @@ export async function validate(dir) {
 		if (appsecEnabled && bypassesInspection(text)) throw new Error("Configuration would bypass WAF inspection");
 		fs.writeFileSync(file, text, { mode: 0o600 });
 	}
+	const summary = applySecurity(dir, security, { appsec: appsecEnabled, bypass });
+	fs.rmSync(dir + "/conf.d", { force: true });
 	fs.symlinkSync("/etc/nginx/conf.d", dir + "/conf.d");
 	const conf = fs.readFileSync("/etc/nginx/nginx.conf", "utf8").replaceAll("/data/nginx/", dir + "/compiled/");
-	fs.writeFileSync(dir + "/nginx.conf", instanceConf(conf, appsecEnabled, process.env.NPM_REAL_IP_HEADER), { mode: 0o600 });
+	fs.writeFileSync(
+		dir + "/nginx.conf",
+		instanceConf(conf, appsecEnabled, process.env.NPM_REAL_IP_HEADER, dir + "/compiled/security.http"),
+		{ mode: 0o600 },
+	);
 	await run("/usr/sbin/nginx", ["-t", "-p", "/etc/nginx/", "-c", dir + "/nginx.conf"]);
+	return summary;
 }

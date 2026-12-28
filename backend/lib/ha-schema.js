@@ -1,12 +1,11 @@
 import { readdirSync } from "node:fs";
 import db from "../db.js";
 import { bootstrap } from "../setup.js";
-import { initializeAppsec } from "./ha-appsec.js";
 import { initializeState } from "./ha-files.js";
 
 const upstream = { directory: "migrations", tableName: "migrations" };
 const foundation = { directory: "ha-migrations", schemaName: "npm_ha", tableName: "history" };
-const version = 3;
+const version = 4;
 const filenames = ({ directory }) =>
 	readdirSync(new URL(`../${directory}/`, import.meta.url))
 		.filter((name) => name.endsWith(".js"))
@@ -69,7 +68,6 @@ export async function migrateCluster() {
 		await trx.migrate.latest(foundation);
 		const identity = await verifySchema(trx);
 		await initializeState(trx, identity);
-		await initializeAppsec(trx);
 		await bootstrap(trx);
 		return identity;
 	});
