@@ -116,7 +116,7 @@ Tests must be written in the language and framework of the folder they belong to
 
 ## Delivery
 
-Prioritize working HA behavior on the three-node Swarm described in `docker/ha/README.md`. Avoid automated testing workflows or mandatory CI gates. Use targeted local sanity checks, preserve security and standalone behavior, and document remaining hardware checks. Only approved merges may publish images through the protected Nexus workflow.
+Prioritize working HA behavior on the three-node Swarm described in `docker/ha/README.md`. Avoid automated testing workflows or mandatory CI gates. Use targeted local sanity checks, preserve security and standalone behavior, and document remaining hardware checks. Every update of `main` publishes an image to Nexus, so merging is releasing.
 
 ## Commits and pull requests
 

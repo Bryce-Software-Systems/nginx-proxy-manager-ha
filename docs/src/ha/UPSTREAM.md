@@ -44,8 +44,7 @@ scripts/upstream/verify.sh --integration
 Then push the integration branch and open a pull request into `main`. The owner reviews and merges it with a merge
 commit. Do not squash or rebase it: that would discard the upstream history and make every later merge conflict again.
 
-Merging into `main` can start `.github/workflows/publish.yml` if publishing has been enabled for the repository.
-Leave publishing disabled, or treat approval of the merge as approval to publish.
+Merging into `main` publishes an image through `.github/workflows/publish.yml`, so treat the merge as a release.
 
 ## Resolving conflicts
 
@@ -88,7 +87,7 @@ The guards are textual. They cannot prove that new upstream behaviour is statele
 
 1. The sync pull request is merged and `verify.sh --integration` passes on `main`.
 2. Take a database backup. Keep the state key separately.
-3. With owner approval, build and push with `docker/ha/publish.sh --push` from `main`. It pushes `sha-<commit>` and `latest`.
+3. Merging published the image. Take its digest from the workflow run summary.
 4. Add the row to [RELEASES.md](RELEASES.md): fork commit, image digest, upstream version and commit (from
    `scripts/upstream/baseline`) and HA schema version.
 
