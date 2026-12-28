@@ -32,8 +32,12 @@ if [[ $push != true ]]; then
   echo "Built $tag. Not pushed."
   exit 0
 fi
-if docker manifest inspect "$tag" >/dev/null 2>&1; then
+# Push only when the registry says the tag is missing. Any other failure stops here rather than overwriting it.
+if existing=$(docker pull -q "$tag" 2>&1); then
   echo "$tag already exists. Refusing to overwrite it." >&2
+  exit 1
+elif ! grep -qiE 'manifest unknown|name unknown|not found' <<<"$existing"; then
+  echo "Cannot tell whether $tag exists: $existing" >&2
   exit 1
 fi
 docker push "$tag"
