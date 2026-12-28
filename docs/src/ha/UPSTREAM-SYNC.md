@@ -4,8 +4,16 @@ Review upstream migrations, authentication, templates, dependencies and Certbot 
 
 Pull requests and branch work do not run automated tests. Keep untrusted code off internal runners and never give it release secrets. Repository write access is restricted to organization owners. Default excludes public repositories. The owner enabled public access for selected repositories including this one on shared-ci. This group allows all workflows and is unsuitable for unrestricted publishing credentials.
 
-## Nexus after approved merges
+## Publishing to Nexus
 
-The publish workflow is inactive by default. Protect `main` with required owner review and prohibit direct pushes. Restrict the `npm-ha-nexus` environment to approved deployments from that branch. Use a trusted isolated Docker release runner with GitHub CLI and jq. Give it a unique label specified by repository variable `NEXUS_RUNNER_LABEL`. Do not expose the host Docker socket to public PR jobs.
+`.github/workflows/publish.yml` runs on every update of `main`, and can be started by hand. It needs no branch protection
+or enablement switch: merging to `main` is releasing. It runs on the `bryce-shared-ci` runner, builds that commit, pushes
+`sha-<commit>` and `latest`, pulls both back and reports the digest. A published `sha-<commit>` tag is never replaced.
+Deploy by digest, never by `latest`.
 
-Set environment variable `NEXUS_IMAGE` to the registry and repository path without a scheme or tag. Set scoped environment secrets `NEXUS_USERNAME` and `NEXUS_PASSWORD`. Require TLS. In Nexus, forbid overwriting tags other than `latest`: `sha-<commit>` tags are immutable and `publish.sh` refuses to replace one. Only then set repository variable `NEXUS_PUBLISH_ENABLED=true`. The workflow checks the exact merged SHA, builds the frontend and image, logs in for publication only, pushes `sha-<commit>` and `latest`, pulls the result back to verify it and records the digest for rollback. If publishing was configured after a merge, start the workflow by hand on `main`. Deploy by digest, never by `latest`.
+It needs a Docker daemon on the runner, the variable `NEXUS_IMAGE` (registry and path, no scheme or tag) and the secrets
+`NEXUS_USERNAME` and `NEXUS_PASSWORD`, at repository, organization or `npm-ha-nexus` environment level. Nexus must use
+TLS and allow `latest` to be overwritten.
+
+The repository is public and the runner pool is shared. Anyone who can run code on that runner, or write to `main`, can
+reach the publishing credentials. Keep outside collaborators' workflow runs behind manual approval.

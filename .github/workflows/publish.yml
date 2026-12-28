@@ -1,14 +1,13 @@
-name: Publish merged image to Nexus
+name: Publish main to Nexus
 
+# Every update of main publishes sha-<commit> and latest. Nothing is tested or deployed here.
 on:
   push:
     branches: [main]
-  # To publish the current head of main after publishing has been configured
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: read
 
 # One publication at a time, so that an older run cannot move latest backwards
 concurrency:
@@ -17,40 +16,47 @@ concurrency:
 
 jobs:
   publish:
-    # Enable only after the protected deployment environment and release runner exist.
-    if: >-
-      github.repository_id == '1506366775' && !github.event.deleted &&
-      github.ref == 'refs/heads/main' && github.ref_protected &&
-      vars.NEXUS_PUBLISH_ENABLED == 'true' && vars.NEXUS_RUNNER_LABEL != ''
+    if: github.repository_id == '1506366775' && !github.event.deleted && github.ref == 'refs/heads/main'
     environment: npm-ha-nexus
-    runs-on: [self-hosted, linux, x64, "${{ vars.NEXUS_RUNNER_LABEL }}"]
-    timeout-minutes: 45
+    runs-on:
+      group: shared-ci
+      labels: bryce-shared-ci
+    timeout-minutes: 60
+    env:
+      NEXUS_IMAGE: ${{ vars.NEXUS_IMAGE }}
     defaults:
       run:
         shell: bash
     steps:
-      - name: Confirm the exact commit merged through a pull request
+      # Reports everything that is missing at once, without printing any value
+      - name: Check the runner and the Nexus settings
         env:
-          GH_TOKEN: ${{ github.token }}
+          HAS_USERNAME: ${{ secrets.NEXUS_USERNAME != '' }}
+          HAS_PASSWORD: ${{ secrets.NEXUS_PASSWORD != '' }}
         run: |
-          set -euo pipefail
-          curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
-            python3 -c '
-          import json, sys
-          sha, repo = sys.argv[1:]
-          sys.exit(not any(p["merged_at"] and p["base"]["ref"] == "main" and
-              p["base"]["repo"]["full_name"] == repo and p["merge_commit_sha"] == sha
-              for p in json.load(sys.stdin)))' "$GITHUB_SHA" "$GITHUB_REPOSITORY"
+          missing=()
+          [[ -n $NEXUS_IMAGE ]] || missing+=("variable NEXUS_IMAGE")
+          [[ $HAS_USERNAME == true ]] || missing+=("secret NEXUS_USERNAME")
+          [[ $HAS_PASSWORD == true ]] || missing+=("secret NEXUS_PASSWORD")
+          command -v git >/dev/null || missing+=("git")
+          if ! command -v docker >/dev/null; then
+            missing+=("the docker command")
+          elif ! docker info >/dev/null 2>&1; then
+            missing+=("access to a Docker daemon")
+          fi
+          if ((${#missing[@]})); then
+            list=$(printf '%s, ' "${missing[@]}")
+            echo "::error title=Cannot publish::Missing: ${list%, }"
+            exit 1
+          fi
 
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Build the reviewed source and publish it
+      - name: Build, publish and pull back from Nexus
         env:
-          NEXUS_IMAGE: ${{ vars.NEXUS_IMAGE }}
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
@@ -61,4 +67,7 @@ jobs:
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
           printf '%s' "$NEXUS_PASSWORD" | docker login "${NEXUS_IMAGE%%/*}" -u "$NEXUS_USERNAME" --password-stdin
           unset NEXUS_PASSWORD NEXUS_USERNAME
-          bash docker/ha/publish.sh --push | tail -1 >> "$GITHUB_STEP_SUMMARY"
+          image=$(bash docker/ha/publish.sh --push | tee /dev/stderr | tail -1)
+          message="$NEXUS_IMAGE:sha-$GITHUB_SHA and $NEXUS_IMAGE:latest are $image"
+          echo "::notice title=Published and pulled back::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"

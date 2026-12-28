@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Build the committed HEAD and, with --push, publish it to Nexus as sha-<commit> (never overwritten) and latest.
+# Running it again for a published commit keeps that image and only points latest at it.
 # The last line printed is the published digest.
 # Authenticate first with `docker login <registry>`. This script never reads credentials.
 set -euo pipefail
@@ -34,13 +35,16 @@ if [[ $push != true ]]; then
 fi
 # Push only when the registry says the tag is missing. Any other failure stops here rather than overwriting it.
 if existing=$(docker pull -q "$tag" 2>&1); then
-  echo "$tag already exists. Refusing to overwrite it." >&2
-  exit 1
-elif ! grep -qiE 'manifest unknown|name unknown|not found' <<<"$existing"; then
+  # A repeated run for the same commit keeps the published image and only brings latest up to date
+  [[ $(docker image inspect "$tag" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') == "$sha" ]] ||
+    { echo "$tag exists but was not built from this commit. Refusing to overwrite it." >&2; exit 1; }
+  echo "$tag already exists. Keeping it." >&2
+elif grep -qiE 'manifest unknown|name unknown|not found' <<<"$existing"; then
+  docker push "$tag"
+else
   echo "Cannot tell whether $tag exists: $existing" >&2
   exit 1
 fi
-docker push "$tag"
 digest=$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')
 docker tag "$tag" "$NEXUS_IMAGE:latest"
 docker push "$NEXUS_IMAGE:latest"
