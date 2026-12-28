@@ -125,3 +125,29 @@ index d82db67..93ce621 100644
  ngx_int_t dbg_is_needed = 0; ///< Debug flag.
  ngx_int_t num_of_connection_attempts = 0; ///< Maximum number of attempted connections.
  ngx_uint_t fail_open_timeout = 50; ///< Fail open timeout in milliseconds.
+diff --git a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
+index a07b084..301e32e 100644
+--- a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
++++ b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
+@@ -481,7 +481,10 @@ ngx_cp_attachment_init_worker(ngx_cycle_t *cycle)
+ {
+     ngx_core_conf_t *core_main_conf;
+     ngx_cp_attachment_conf_t *attachment_conf;
+-    
++
++    // Cache manager and loader processes run module hooks too, and must not take part
++    if (ngx_process != NGX_PROCESS_WORKER && ngx_process != NGX_PROCESS_SINGLE) return NGX_OK;
++
+     init_global_logging_data();
+ 
+     write_dbg(DBG_LEVEL_INFO, "entering init worker. ngx_exiting=%d", ngx_exiting);
+@@ -546,6 +549,9 @@ ngx_cp_attachment_init_worker(ngx_cycle_t *cycle)
+ static void
+ ngx_cp_attachment_fini_worker(ngx_cycle_t *cycle)
+ {
++    // Cache manager and loader processes run module hooks too, and must not take part
++    if (ngx_process != NGX_PROCESS_WORKER && ngx_process != NGX_PROCESS_SINGLE) return;
++
+     write_dbg(DBG_LEVEL_INFO, "entering fini worker. is_timer_active=%d, ngx_exiting=%d", is_timer_active, ngx_exiting);
+ 
+     // only worker number 0 (always exists since it is worker number 1 is allowed to create
