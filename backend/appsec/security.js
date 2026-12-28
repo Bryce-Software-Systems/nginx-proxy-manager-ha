@@ -1,6 +1,6 @@
 // Security settings of proxy hosts. They are part of the encrypted configuration snapshot, so every instance activates
 // Nginx and WAF settings together, per revision.
-import { X509Certificate } from "node:crypto";
+import { createHash, X509Certificate } from "node:crypto";
 import { isIP } from "node:net";
 import { buildPolicy, defaultPolicy, PolicyError, parsePolicy } from "./policy.js";
 
@@ -157,6 +157,19 @@ export function effectiveHost(security, id) {
 	const policy = policies[key] ?? builtinPolicies.recommended;
 	const mode = host.waf.mode === "policy" ? policy.mode : host.waf.mode;
 	return { ...host, effective: { policy: key, name: policy.name, mode, confidence: policy.confidence } };
+}
+
+// What an instance's agent has to have applied for a host's WAF settings to be in force there. Domains are compared
+// as a set, so that the backend can compute the same value from the database.
+export function hostFingerprint(security, id, domains) {
+	const { waf, effective } = effectiveHost(security, id);
+	const value = [security.base, [...domains].sort(), effective.mode, effective.confidence, waf.exceptions];
+	return createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
+}
+
+export function policyFingerprints(security, hosts) {
+	const protectedHosts = hosts.filter(({ id }) => effectiveHost(security, id).waf.enabled);
+	return Object.fromEntries(protectedHosts.map(({ id, domains }) => [id, hostFingerprint(security, id, domains)]));
 }
 
 // hosts: [{ id, domains }] of the enabled proxy hosts

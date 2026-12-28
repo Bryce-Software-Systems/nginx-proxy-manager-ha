@@ -136,7 +136,8 @@
 										"mode",
 										"policy",
 										"fail_open",
-										"exceptions"
+										"exceptions",
+										"deployment"
 									],
 									"properties": {
 										"id": {
@@ -167,6 +168,29 @@
 										"exceptions": {
 											"type": "integer",
 											"minimum": 0
+										},
+										"deployment": {
+											"type": "object",
+											"additionalProperties": false,
+											"required": [
+												"replicas",
+												"active",
+												"pending"
+											],
+											"properties": {
+												"replicas": {
+													"type": "integer"
+												},
+												"active": {
+													"type": "integer"
+												},
+												"pending": {
+													"type": "array",
+													"items": {
+														"type": "string"
+													}
+												}
+											}
 										}
 									}
 								}

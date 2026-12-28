@@ -794,8 +794,14 @@
 	"security.defaults": {
 		"defaultMessage": "Defaults and policies"
 	},
-	"security.deployment": {
-		"defaultMessage": "Active: {name}, {mode}. Inspection healthy on {healthy} of {total} instances."
+	"security.deployment-state": {
+		"defaultMessage": "Active on"
+	},
+	"security.deployment.active": {
+		"defaultMessage": "Saved settings are active on all {total} instances."
+	},
+	"security.deployment.pending": {
+		"defaultMessage": "Active on {active} of {total} instances. Not yet active on: {names}. Those instances still enforce their previous settings."
 	},
 	"security.detail": {
 		"defaultMessage": "Detail"
@@ -887,6 +893,9 @@
 	"security.on": {
 		"defaultMessage": "On"
 	},
+	"security.pending-hosts": {
+		"defaultMessage": "{total} hosts have settings that are not yet active on every instance."
+	},
 	"security.policy": {
 		"defaultMessage": "Policy"
 	},
@@ -925,6 +934,9 @@
 	},
 	"security.save-failed": {
 		"defaultMessage": "The host was saved, but its security settings were not: {error}"
+	},
+	"security.saved-pending": {
+		"defaultMessage": "Saved. Instances apply WAF changes within a few minutes; the Security tab shows when they are active."
 	},
 	"security.settings-saved": {
 		"defaultMessage": "Security settings saved"

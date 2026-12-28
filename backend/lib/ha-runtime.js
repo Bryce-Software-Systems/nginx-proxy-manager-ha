@@ -13,6 +13,7 @@ import { capture, discard, point, stage, validate } from "./ha-files.js";
 import { createProbes } from "./ha-health.js";
 import { bypassesInspection } from "./ha-nginx.js";
 import { policyFor } from "./ha-security.js";
+import { policyHosts } from "../appsec/policy.js";
 import { checkWriter, verifySchema } from "./ha-schema.js";
 import { createReporter } from "./ha-status.js";
 
@@ -27,6 +28,8 @@ let timer;
 let security = defaultSecurity();
 let summary = { protected: 0, fail_open: [], fail_closed: 0 };
 let bypassed = false;
+// Host fingerprints of the policy the active generation asks for
+let wanted = {};
 const failed = new Error("Request rejected");
 const policyPath = "/data/.ha/waf/local_policy.yaml";
 
@@ -37,6 +40,7 @@ export const protectionSummary = () => ({ ...summary, bypassed });
 function publishPolicy(dir, next) {
 	const policy = policyFor(dir, next);
 	if (!policy) return;
+	wanted = policyHosts(policy);
 	fs.mkdirSync("/data/.ha/waf", { recursive: true, mode: 0o700 });
 	fs.writeFileSync(`${policyPath}.new`, policy, { mode: 0o600 });
 	fs.renameSync(`${policyPath}.new`, policyPath);
@@ -297,7 +301,7 @@ export function reconcile(renew) {
 			problem = err.code || err.name;
 			logger.warn(`HA writer or candidate unavailable (${problem}). Retaining active generation.`);
 		}
-		await report(revision, problem, { appsec: appsecEnabled, name, summary, bypassed, inspecting });
+		await report(revision, problem, { appsec: appsecEnabled, name, summary, bypassed, inspecting, wanted });
 		if (Date.now() > pruneAt) {
 			pruneAt = Date.now() + 3600000;
 			await pruneEvents(db(), security.defaults.retention_days).catch(() => {});

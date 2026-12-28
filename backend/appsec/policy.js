@@ -8,6 +8,14 @@ export class PolicyError extends Error {}
 
 // Generated policy files carry the configuration revision they were built from in a leading comment
 export const policyHeader = (revision) => `# npm-revision: ${revision}\n`;
+export const hostsHeader = (fingerprints) => `# npm-hosts: ${JSON.stringify(fingerprints)}\n`;
+export function policyHosts(text) {
+	try {
+		return JSON.parse(/^# npm-hosts: (\{.*\})$/m.exec(text)[1]);
+	} catch {
+		return {};
+	}
+}
 export const policyRevision = (text) => /^# npm-revision: (\d+)$/m.exec(text)?.[1] ?? "0";
 
 const modes = ["prevent", "detect", "prevent-learn", "detect-learn", "inactive", "as-top-level", "inherited"];

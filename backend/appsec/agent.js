@@ -9,7 +9,7 @@ import pg from "pg";
 import { postgresOptions, retryDelay } from "../lib/ha.js";
 import { unlock } from "../lib/ha-crypto.js";
 import { createBuffer, parseEvent } from "./events.js";
-import { policyRevision } from "./policy.js";
+import { policyHosts, policyRevision } from "./policy.js";
 import { createStore, prune } from "./store.js";
 import { createTail } from "./tail.js";
 
@@ -37,7 +37,8 @@ const pool = new pg.Pool({
 pool.on("error", (err) => log(`Database connection lost (${err.code || err.name})`));
 const query = (text, values) => pool.query(text, values);
 
-const status = { revision: "0", healthy: false, error: "starting" };
+// revision and hosts describe the policy the agent is enforcing, never one that is only wanted
+const status = { revision: "0", hosts: {}, healthy: false, error: "starting" };
 let applied = "";
 let rejected = "";
 let retryAt = 0;
@@ -78,6 +79,7 @@ async function update() {
 	const revision = policyRevision(next);
 	if (body(next) === body(applied)) {
 		status.revision = revision;
+		status.hosts = policyHosts(next);
 		status.error = "";
 		return;
 	}
@@ -87,6 +89,7 @@ async function update() {
 		applied = next;
 		rejected = "";
 		status.revision = revision;
+		status.hosts = policyHosts(next);
 		status.error = "";
 		log(`Applied policy of revision ${revision}`);
 		return;
@@ -151,7 +154,6 @@ for (let attempt = 0; ; attempt++) {
 while (!read(source)) await delay(1000);
 applied = read(source);
 replace(policyFile, applied, 0o600);
-status.revision = policyRevision(applied);
 
 createStore({ query, syncPort: 8191, log }).listen(8190, "127.0.0.1", () => {
 	log("Learning storage ready");
@@ -164,7 +166,14 @@ for (;;) {
 	await delay(2000);
 	try {
 		tail();
-		status.healthy = enforcing();
+		const loaded = enforcing();
+		// The first policy is the one the agent found when it started
+		if (loaded && !status.healthy && status.revision === "0") {
+			status.revision = policyRevision(applied);
+			status.hosts = policyHosts(applied);
+			status.error = "";
+		}
+		status.healthy = loaded;
 		// Applying can take minutes and must not hold up status or events
 		if (!status.healthy) status.error = "No policy loaded yet";
 		else if (!applying) {

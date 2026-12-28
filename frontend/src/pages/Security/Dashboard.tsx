@@ -99,6 +99,7 @@ export default function Dashboard() {
 			.filter((item) => item.action === action && domains.includes(item.host))
 			.reduce((sum, item) => sum + item.total, 0);
 	const protectedCount = hosts.filter((host) => host.protected).length;
+	const pendingCount = hosts.filter((host) => host.enabled && host.deployment.pending.length).length;
 
 	return (
 		<>
@@ -110,6 +111,11 @@ export default function Dashboard() {
 			{protection.bypassed ? (
 				<Alert variant="danger" className="mt-4">
 					<T id="security.bypassed" />
+				</Alert>
+			) : null}
+			{pendingCount ? (
+				<Alert variant="warning" className="mt-4">
+					<T id="security.pending-hosts" data={{ total: pendingCount }} />
 				</Alert>
 			) : null}
 			<div className="row row-cards mt-2">
@@ -150,6 +156,7 @@ export default function Dashboard() {
 					columns={[
 						"security.host",
 						"security.waf",
+						"security.deployment-state",
 						"security.policy",
 						"security.mode",
 						"security.exceptions",
@@ -168,6 +175,17 @@ export default function Dashboard() {
 								{host.domainNames.join(", ")}
 							</button>,
 							badge(host.protected, host.protected ? "security.on" : "security.off"),
+							host.enabled ? (
+								<span
+									key="deployment"
+									className={`badge ${host.deployment.pending.length ? "bg-yellow-lt" : "bg-green-lt"}`}
+									title={host.deployment.pending.join(", ")}
+								>
+									{host.deployment.active} / {host.deployment.replicas}
+								</span>
+							) : (
+								""
+							),
 							host.protected ? host.policy : "",
 							host.protected ? (
 								<span key="mode">

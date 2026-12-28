@@ -1,8 +1,8 @@
 // Applies security settings to a candidate Nginx generation and produces the matching open-appsec policy.
 import fs from "node:fs";
 import path from "node:path";
-import { policyHeader } from "../appsec/policy.js";
-import { effectiveHost, nginxHost, renderSecurityPolicy } from "../appsec/security.js";
+import { hostsHeader, policyHeader } from "../appsec/policy.js";
+import { effectiveHost, nginxHost, policyFingerprints, renderSecurityPolicy } from "../appsec/security.js";
 
 const serverNames = (text) => /^\s*server_name ([^;]+);/m.exec(text)?.[1].trim().split(/\s+/) ?? [];
 
@@ -39,7 +39,11 @@ export function applySecurity(dir, security, { appsec, bypass = new Set() }) {
 	}
 	fs.writeFileSync(path.join(dir, "compiled", "security.http"), `${http.join("\n")}\n`, { mode: 0o600 });
 	if (appsec)
-		fs.writeFileSync(path.join(dir, "local_policy.yaml"), renderSecurityPolicy(security, hosts), { mode: 0o600 });
+		fs.writeFileSync(
+			path.join(dir, "local_policy.yaml"),
+			hostsHeader(policyFingerprints(security, hosts)) + renderSecurityPolicy(security, hosts),
+			{ mode: 0o600 },
+		);
 	const enabled = hosts.map(({ id }) => ({ id, ...effectiveHost(security, id).waf })).filter((host) => host.enabled);
 	return {
 		protected: enabled.length,

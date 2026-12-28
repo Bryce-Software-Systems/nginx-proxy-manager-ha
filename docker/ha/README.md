@@ -177,24 +177,21 @@ directives and renewal hooks, because they run as code. Set `NPM_IMPORT_NODE` an
 
 ## Independent hosts with Docker Compose
 
-`compose.yml` runs one instance with the open-appsec agent on any Docker host. Instances never connect to each other.
-Read the [limitations](../../docs/src/ha/WAF.md) first: a starting agent needs outbound access to the vendor cloud.
+`compose.yml` runs one instance on any Docker host: one container holding NPM, OpenResty and the open-appsec agent.
+Instances never connect to each other. Read the [limitations](../../docs/src/ha/WAF.md) first: a starting agent needs
+outbound HTTPS to the vendor cloud, and policy changes apply only while it is reachable.
 
-Build the images from the repository root (after building the frontend):
+Build the image from the repository root (after building the frontend). The second image is only for tunnels:
 
 ```bash
 docker build -f docker/Dockerfile --build-arg TARGETPLATFORM=linux/amd64 -t npm-ha:dev .
 ```
 
 ```bash
-docker build -f docker/appsec/Dockerfile -t npm-appsec:dev .
-```
-
-```bash
 docker build -t npm-tunnel:dev docker/cloudflared
 ```
 
-Create the database and the roles `npm_migrator`, `npm_runtime` and `npm_appsec` as above. In `docker/ha`, run
+Create the database and the roles `npm_migrator` and `npm_runtime` as above. In `docker/ha`, run
 `./init-secrets.sh secrets admin@example.com`, then copy the database CA to `secrets/npm_database_ca`, replace the
 generated database passwords with the real ones and use the **same `npm_state_key` on every host**. Set `NPM_DB_HOST`
 and `NPM_NODE_NAME`, then migrate once from one host:
@@ -213,6 +210,9 @@ docker compose up -d
 
 For one self-contained host, create the secrets with `./init-secrets.sh secrets admin@example.com standalone`, set
 `NPM_DB_HOST=postgres` and `NPM_DB_PORT=5432`, and add `-f compose.yml -f compose.standalone.yml` to each command above.
+
+Protect a host on the Security tab of the proxy host editor. Defaults, custom policies, instance health and events are
+on the Security page. `NPM_APPSEC=false` runs without the agent.
 
 Point load balancers at `http://<host>:8089/health/traffic`. Other checks: `/health/nginx`, `waf`, `api`, `database`,
 `replication` and `upstreams`. Traffic health does not depend on the database. Publish ports 81 and 8089 only on private

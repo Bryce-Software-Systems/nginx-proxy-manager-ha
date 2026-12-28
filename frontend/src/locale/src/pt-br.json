@@ -794,8 +794,14 @@
 	"security.defaults": {
 		"defaultMessage": "Padrões e políticas"
 	},
-	"security.deployment": {
-		"defaultMessage": "Ativo: {name}, {mode}. Inspeção saudável em {healthy} de {total} instâncias."
+	"security.deployment-state": {
+		"defaultMessage": "Ativo em"
+	},
+	"security.deployment.active": {
+		"defaultMessage": "As configurações salvas estão ativas em todas as {total} instâncias."
+	},
+	"security.deployment.pending": {
+		"defaultMessage": "Ativo em {active} de {total} instâncias. Ainda não ativo em: {names}. Essas instâncias continuam aplicando as configurações anteriores."
 	},
 	"security.detail": {
 		"defaultMessage": "Detalhe"
@@ -887,6 +893,9 @@
 	"security.on": {
 		"defaultMessage": "Ligado"
 	},
+	"security.pending-hosts": {
+		"defaultMessage": "{total} hosts têm configurações ainda não ativas em todas as instâncias."
+	},
 	"security.policy": {
 		"defaultMessage": "Política"
 	},
@@ -925,6 +934,9 @@
 	},
 	"security.save-failed": {
 		"defaultMessage": "O host foi salvo, mas as configurações de segurança não: {error}"
+	},
+	"security.saved-pending": {
+		"defaultMessage": "Salvo. As instâncias aplicam as mudanças do WAF em alguns minutos; a aba Segurança mostra quando estiverem ativas."
 	},
 	"security.settings-saved": {
 		"defaultMessage": "Configurações de segurança salvas"

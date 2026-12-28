@@ -11,14 +11,42 @@ export async function nodeStatus(knex) {
 		.whereRaw("seen_at > now() - interval '1 hour'")
 		.select("*", knex.raw("extract(epoch from now() - seen_at)::int as age"))
 		.orderBy(["kind", "name"]);
-	return rows.map(({ name, kind, revision, healthy, detail, age }) => ({
-		name,
-		kind,
-		revision: String(revision),
-		healthy: healthy && age < 60,
-		detail,
-		seconds_since_seen: age,
-	}));
+	return rows.map(({ name, kind, revision, healthy, detail, age }) => {
+		const agent = kind === "appsec" ? agentDetail(detail) : null;
+		return {
+			name,
+			kind,
+			revision: String(revision),
+			healthy: healthy && age < 60,
+			detail: agent ? agent.error : detail,
+			seconds_since_seen: age,
+			...(agent ? { hosts: agent.hosts } : {}),
+		};
+	});
+}
+
+function agentDetail(detail) {
+	try {
+		const { error = "", hosts = {} } = JSON.parse(detail);
+		return { error, hosts };
+	} catch {
+		return { error: detail, hosts: {} };
+	}
+}
+
+// Whether a host's settings are in force, replica by replica. A replica that stopped reporting may still be serving
+// traffic with older settings, so it counts as unconfirmed.
+export function deployment(nodes, { id, revision, fingerprint }) {
+	const proxies = nodes.filter((node) => node.kind === "npm");
+	const pending = proxies
+		.filter((node) => {
+			if (node.seconds_since_seen >= 60 || BigInt(node.revision) < revision) return true;
+			if (!fingerprint) return false;
+			const agent = nodes.find((item) => item.kind === "appsec" && item.name === node.name);
+			return agent?.hosts?.[id] !== fingerprint;
+		})
+		.map((node) => node.name);
+	return { replicas: proxies.length, active: proxies.length - pending.length, pending };
 }
 
 export const forgetNodes = (knex) => knex("npm_ha.node").whereRaw("seen_at < now() - interval '1 day'").delete();

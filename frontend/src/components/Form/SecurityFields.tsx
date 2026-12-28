@@ -88,7 +88,6 @@ function Exceptions() {
 				<T id="security.exceptions" />
 			</span>
 			{items.map((_, index) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own
 				<div className="input-group mb-2" key={index}>
 					<Field
 						as="select"
@@ -129,13 +128,15 @@ function Exceptions() {
 interface Props {
 	global: SecurityGlobal;
 	current?: HostSecurity | null;
+	hostId: number | "new";
 }
 
-export function SecurityFields({ global, current }: Props) {
+export function SecurityFields({ global, current, hostId }: Props) {
 	const { values } = useFormikContext<any>();
 	const { waf } = values.security;
-	const status = useSecurityStatus(global.appsec && waf.enabled);
-	const agents = status.data?.nodes.filter((node) => node.kind === "appsec") ?? [];
+	const status = useSecurityStatus(!!current);
+	// What the replicas report as applied, which can lag behind what is saved
+	const deployment = status.data?.hosts.find((host) => host.id === hostId)?.deployment;
 	const policies = { ...global.builtin, ...global.policies };
 
 	return (
@@ -176,21 +177,6 @@ export function SecurityFields({ global, current }: Props) {
 								</Alert>
 							) : null}
 							<Exceptions />
-							{current?.settings.waf.enabled ? (
-								<div className="text-secondary small mb-3">
-									<T
-										id="security.deployment"
-										data={{
-											name: current.effective.name,
-											mode: intl.formatMessage({
-												id: `security.mode.${current.effective.mode}`,
-											}),
-											healthy: agents.filter((node) => node.healthy).length,
-											total: agents.length,
-										}}
-									/>
-								</div>
-							) : null}
 						</>
 					) : null}
 				</>
@@ -199,6 +185,18 @@ export function SecurityFields({ global, current }: Props) {
 					<T id="security.waf.unavailable" />
 				</Alert>
 			)}
+			{deployment ? (
+				<Alert variant={deployment.pending.length ? "warning" : "success"}>
+					<T
+						id={deployment.pending.length ? "security.deployment.pending" : "security.deployment.active"}
+						data={{
+							active: deployment.active,
+							total: deployment.replicas,
+							names: deployment.pending.join(", "),
+						}}
+					/>
+				</Alert>
+			) : null}
 			<details>
 				<summary className="mb-3">
 					<T id="security.advanced" />

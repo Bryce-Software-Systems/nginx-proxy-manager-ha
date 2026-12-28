@@ -64,6 +64,7 @@ export interface SecurityStatus {
 		policy: string;
 		failOpen: boolean;
 		exceptions: number;
+		deployment: { replicas: number; active: number; pending: string[] };
 	}[];
 }
 

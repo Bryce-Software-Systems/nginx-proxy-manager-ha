@@ -10,6 +10,7 @@ import { canaryHost, defaultPolicy, PolicyError, parsePolicy, policyHeader, poli
 import {
 	defaultHost,
 	defaultSecurity,
+	hostFingerprint,
 	nginxHost,
 	renderSecurityPolicy,
 	SecurityError,
@@ -19,6 +20,7 @@ import {
 import { createStore, objectKey } from "../appsec/store.js";
 import { createTail } from "../appsec/tail.js";
 import { unlock } from "../lib/ha-crypto.js";
+import { deployment } from "../lib/ha-appsec.js";
 import { createProbes } from "../lib/ha-health.js";
 import { bypassesInspection, instanceConf } from "../lib/ha-nginx.js";
 import { applySecurity } from "../lib/ha-security.js";
@@ -198,4 +200,25 @@ test("learning storage encrypts objects and speaks the shared storage API", asyn
 	rows.set("t1/b.data", rows.get("t1/a.data"));
 	assert.equal((await fetch(`${url}t1/b.data`)).status, 503, "ciphertext is bound to its key");
 	assert.equal(objectKey("//x///y"), "x/y");
+});
+
+test("a host is only reported active where a replica has applied its settings", () => {
+	const security = secured();
+	const wanted = hostFingerprint(security, 1, ["b.test", "a.test"]);
+	assert.equal(wanted, hostFingerprint(security, 1, ["a.test", "b.test"]));
+	security.hosts[1].waf.exceptions = [];
+	assert.notEqual(hostFingerprint(security, 1, ["a.test", "b.test"]), wanted);
+	const node = (name, kind, extra) => ({ name, kind, revision: "5", healthy: true, seconds_since_seen: 3, ...extra });
+	const nodes = [
+		node("a", "npm"),
+		node("a", "appsec", { hosts: { 1: "new" } }),
+		node("b", "npm"),
+		node("b", "appsec", { hosts: { 1: "old" } }),
+		node("c", "npm", { seconds_since_seen: 600 }),
+		node("d", "npm", { revision: "4" }),
+		node("d", "appsec", { hosts: { 1: "new" } }),
+	];
+	const state = deployment(nodes, { id: 1, revision: 5n, fingerprint: "new" });
+	assert.deepEqual(state, { replicas: 4, active: 1, pending: ["b", "c", "d"] });
+	assert.deepEqual(deployment(nodes, { id: 1, revision: 5n, fingerprint: null }).pending, ["c", "d"]);
 });

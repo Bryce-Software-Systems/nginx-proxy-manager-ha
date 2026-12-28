@@ -61,6 +61,8 @@ export function createProbes({ appsec, status, get = httpStatus, tcp = reachable
 			const value = fresh();
 			return result(Boolean(value?.current && !value.problem), { revision: value?.revision ?? null });
 		},
+		policy: async () =>
+			appsec ? result(Boolean(fresh()?.policyCurrent)) : { code: 404, body: { status: "disabled" } },
 		upstreams: async () => {
 			// Counts only: addresses of backends are not disclosed
 			const targets = status()?.upstreams ?? [];

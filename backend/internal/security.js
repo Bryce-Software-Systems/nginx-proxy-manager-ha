@@ -1,8 +1,15 @@
-import { builtinPolicies, effectiveHost, SecurityError, validateGlobal, validateHost } from "../appsec/security.js";
+import {
+	builtinPolicies,
+	effectiveHost,
+	SecurityError,
+	validateGlobal,
+	hostFingerprint,
+	validateHost,
+} from "../appsec/security.js";
 import db, { transactionScope } from "../db.js";
 import errs from "../lib/error.js";
 import { appsecEnabled, haEnabled } from "../lib/ha.js";
-import { eventSummary, nodeStatus, recentEvents } from "../lib/ha-appsec.js";
+import { deployment, eventSummary, nodeStatus, recentEvents } from "../lib/ha-appsec.js";
 import { currentSecurity, protectionSummary } from "../lib/ha-runtime.js";
 import internalAuditLog from "./audit-log.js";
 
@@ -93,6 +100,8 @@ const internalSecurity = {
 	status: async (access) => {
 		await allow(access, "settings:get");
 		const security = currentSecurity();
+		const nodes = await nodeStatus(db());
+		const revision = BigInt((await db()("npm_ha.state").first("revision")).revision);
 		const rows = await db()("proxy_host")
 			.where({ is_deleted: 0 })
 			.orderBy("id")
@@ -100,13 +109,17 @@ const internalSecurity = {
 		return {
 			appsec: appsecEnabled,
 			protection: protectionSummary(),
-			nodes: await nodeStatus(db()),
+			nodes: nodes.map(({ hosts, ...node }) => node),
 			events: await eventSummary(db()),
 			hosts: rows.map((row) => {
 				const { waf, effective } = effectiveHost(security, row.id);
+				const names = domains(row.domain_names);
+				const wanted = appsecEnabled && waf.enabled && Boolean(row.enabled);
+				const fingerprint = wanted ? hostFingerprint(security, row.id, names) : null;
 				return {
 					id: row.id,
-					domain_names: domains(row.domain_names),
+					domain_names: names,
+					deployment: deployment(nodes, { id: row.id, revision, fingerprint }),
 					enabled: Boolean(row.enabled),
 					protected: appsecEnabled && waf.enabled && Boolean(row.enabled),
 					mode: effective.mode,

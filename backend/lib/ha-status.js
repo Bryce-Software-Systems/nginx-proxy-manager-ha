@@ -24,10 +24,13 @@ async function upstreams(pool) {
 	return [...new Map([...hosts, ...streams].map((item) => [`${item.host}:${item.port}`, item])).values()];
 }
 
+export const isCurrent = (wanted, applied = {}) =>
+	Object.entries(wanted).every(([id, fingerprint]) => applied[id] === fingerprint);
+
 export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }) {
 	let targets = [];
 	let beatAt = 0;
-	return async (revision, problem, { appsec, name, summary, bypassed, inspecting }) => {
+	return async (revision, problem, { appsec, name, summary, bypassed, inspecting, wanted }) => {
 		let database = false;
 		let current = false;
 		try {
@@ -52,11 +55,14 @@ export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }
 						kind: "appsec",
 						revision: agent?.revision ?? "0",
 						healthy: Boolean(inspecting && agent?.healthy && !agent.error && !bypassed),
-						detail: bypassed
-							? "Fail-open hosts are not being inspected"
-							: agent
-								? agent.error || (inspecting ? "" : "Inspection probe failed")
-								: "Agent not running",
+						detail: JSON.stringify({
+							error: bypassed
+								? "Fail-open hosts are not being inspected"
+								: agent
+									? agent.error || (inspecting ? "" : "Inspection probe failed")
+									: "Agent not running",
+							hosts: inspecting ? (agent?.hosts ?? {}) : {},
+						}),
 					});
 				}
 				await forgetNodes(pool);
@@ -71,6 +77,8 @@ export function createReporter({ db, heartbeat, forgetNodes, file = statusFile }
 			current,
 			problem,
 			upstreams: targets,
+			// Whether every protected host has its wanted WAF policy in force here
+			policyCurrent: !appsec || isCurrent(wanted, agentState()?.hosts),
 			// Traffic health only depends on inspection while a host that fails closed needs it
 			// Before the first configuration is active the answer is not known
 			wafRequired: revision === 0n || summary.fail_closed > 0,

@@ -794,8 +794,14 @@
 	"security.defaults": {
 		"defaultMessage": "Mặc định và chính sách"
 	},
-	"security.deployment": {
-		"defaultMessage": "Đang áp dụng: {name}, {mode}. Kiểm tra hoạt động tốt trên {healthy}/{total} phiên bản."
+	"security.deployment-state": {
+		"defaultMessage": "Áp dụng trên"
+	},
+	"security.deployment.active": {
+		"defaultMessage": "Cài đặt đã lưu đang áp dụng trên tất cả {total} phiên bản."
+	},
+	"security.deployment.pending": {
+		"defaultMessage": "Đang áp dụng trên {active}/{total} phiên bản. Chưa áp dụng trên: {names}. Các phiên bản đó vẫn thực thi cài đặt trước đó."
 	},
 	"security.detail": {
 		"defaultMessage": "Chi tiết"
@@ -887,6 +893,9 @@
 	"security.on": {
 		"defaultMessage": "Bật"
 	},
+	"security.pending-hosts": {
+		"defaultMessage": "{total} máy chủ có cài đặt chưa áp dụng trên mọi phiên bản."
+	},
 	"security.policy": {
 		"defaultMessage": "Chính sách"
 	},
@@ -925,6 +934,9 @@
 	},
 	"security.save-failed": {
 		"defaultMessage": "Máy chủ đã được lưu nhưng cài đặt bảo mật thì chưa: {error}"
+	},
+	"security.saved-pending": {
+		"defaultMessage": "Đã lưu. Các phiên bản áp dụng thay đổi tường lửa trong vài phút; thẻ Bảo mật cho biết khi nào đã áp dụng."
 	},
 	"security.settings-saved": {
 		"defaultMessage": "Đã lưu cài đặt bảo mật"

@@ -24,7 +24,7 @@ import { intl, T } from "src/locale";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
 import { securityFromForm, securityToForm } from "src/modules/Security";
 import { validateNumber, validateString } from "src/modules/Validations";
-import { showError, showObjectSuccess } from "src/notifications";
+import { showError, showObjectSuccess, showSuccess } from "src/notifications";
 
 const showProxyHostModal = (id: number | "new") => {
 	EasyModal.show(ProxyHostModal, { id });
@@ -52,6 +52,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 		if (!security.data || !values || JSON.stringify(values) === JSON.stringify(initialSecurity)) return;
 		try {
 			await updateHostSecurity(hostId, securityFromForm(values));
+			showSuccess(intl.formatMessage({ id: "security.saved-pending" }));
 		} catch (err: any) {
 			showError(intl.formatMessage({ id: "security.save-failed" }, { error: err.message }));
 		}
@@ -414,6 +415,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 													<SecurityFields
 														global={security.data}
 														current={hostSecurity.data}
+														hostId={id}
 													/>
 												</div>
 											)}

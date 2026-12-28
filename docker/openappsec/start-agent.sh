@@ -23,12 +23,14 @@ if [ -x /usr/sbin/cpnano ]; then
 	timeout 20 cpnano --stop >/dev/null 2>&1 || true
 fi
 for process in /proc/[0-9]*; do
-	case "$(tr '\0' ' ' <"$process/cmdline" 2>/dev/null)" in
+	case "$(tr '\0' ' ' 2>/dev/null <"$process/cmdline")" in
 	*cp-nano-* | *'./app '* | *appsec/agent.js*) [ "${process#/proc/}" = "$$" ] || kill -9 "${process#/proc/}" 2>/dev/null || true ;;
 	esac
 done
 
 # Left in shared memory by a previous agent: Nginx workers must register with this one
+# A previous run's record of a loaded policy must not count for this one
+rm -f "$status"
 rm -f /dev/shm/check-point/cp-nano-attachment-registration* /dev/shm/cp_nano_http_attachment_conf /tmp/npm-appsec-ready
 mkdir -p /ext/appsec /etc/cp /run/npm-appsec
 chmod 755 /run/npm-appsec
