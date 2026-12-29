@@ -12,7 +12,7 @@ or enablement switch: merging to `main` is releasing. It runs on the `bryce-shar
 Deploy by digest, never by `latest`.
 
 It needs a Docker daemon on the runner, the variable `NEXUS_IMAGE` (registry and path, no scheme or tag) and the secrets
-`NEXUS_USERNAME` and `NEXUS_PASSWORD`, at repository, organization or `npm-ha-nexus` environment level. Nexus must use
+`NEXUS_USERNAME` and `NEXUS_PASSWORD`, at repository or organization level. Nexus must use
 TLS and allow `latest` to be overwritten.
 
 The repository is public and the runner pool is shared. Anyone who can run code on that runner, or write to `main`, can
