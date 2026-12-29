@@ -22,7 +22,7 @@ jobs:
 
       - name: Build and push to Nexus
         env:
-          NEXUS_IMAGE: ${{ vars.NEXUS_IMAGE }}
+          NEXUS_IMAGE: docker.local.brycesoft.com/goratchet/nginx-proxy-manager-ha
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
