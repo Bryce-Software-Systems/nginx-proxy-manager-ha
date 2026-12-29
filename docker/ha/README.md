@@ -179,18 +179,31 @@ headroom in addition to process memory.
 ## Operating notes
 
 - **Rejected edits.** If Nginx rejects a configuration, the UI shows `Operation unavailable` and nothing changes.
-- **Unresolved certificate operation.** A failed or interrupted Certbot run keeps a lock, and later certificate actions
-  report it. This is deliberate, because the CA may have acted. Check the logs and, if needed, the CA and DNS records.
-  Confirm no task is still running Certbot. Then, as `npm_migrator`:
+- **Write timeouts.** Ordinary configuration changes have a two-minute backend watchdog and a PostgreSQL idle
+  transaction timeout of two minutes and 30 seconds. During Certbot execution, the process timeout is ten minutes,
+  the backend watchdog is ten minutes and 30 seconds, and the database idle transaction timeout is eleven minutes.
+  Choose DNS propagation delays that fit within that budget. If a write stalls, the backend restarts and releases
+  the transaction; the last active Nginx generation is retained. Other writers may return unavailable while the
+  certificate operation is in progress.
+- **Unresolved certificate operation.** A failed or interrupted Certbot run retains a durable ACME reservation,
+  not an indefinitely held database transaction lock. Later certificate actions report it. This is deliberate,
+  because the CA may have acted. Check the logs and, if needed, the CA and DNS records. Stop the NPM HA tasks and
+  confirm no task is still running Certbot before reconciling an abandoned order. As `npm_migrator`, inspect:
+
+  ```sql
+  SELECT operation, started_at FROM npm_ha.acme;
+  ```
+
+  Only after confirming that the specific reservation is abandoned, use its actual operation UUID in both statements:
 
   ```sql
   BEGIN;
-  SELECT * FROM npm_ha.acme;
-  DELETE FROM npm_ha.challenge;
-  DELETE FROM npm_ha.acme;
+  DELETE FROM npm_ha.challenge WHERE operation = 'REPLACE_WITH_OPERATION_UUID';
+  DELETE FROM npm_ha.acme WHERE operation = 'REPLACE_WITH_OPERATION_UUID';
   COMMIT;
   ```
 
+  The CA may have issued a certificate that is not present in the database. Do not blindly retry the order.
 - **Logs** are local to each task, rotated by size and lost when the task is replaced.
 - **Backups.** Back up the `public` and `npm_ha` schemas together and keep the state key separately. Restore to a fenced
   writer with the original key, grants, CA (if used) and matching image before starting empty tasks. There is no online key

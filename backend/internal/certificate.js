@@ -1,5 +1,6 @@
 import { haEnabled } from "../lib/ha.js";
-import { reserveOrder } from "../lib/ha-runtime.js";
+import { withCertificateOrder } from "../lib/ha-runtime.js";
+import { certificateTimeout } from "../lib/ha-transaction.js";
 import fs from "node:fs";
 import https from "node:https";
 import path from "path";
@@ -169,18 +170,26 @@ const certbotFailureMessage = (stderr, dnsProvider, secrets) => {
  */
 const runCertbot = async (args, opts, dnsProvider, credentials) => {
 	try {
-		let execOpts = opts;
-		if (haEnabled) {
-			const operation = await reserveOrder();
-			execOpts = { ...opts, env: { ...process.env, ...opts?.env, NPM_HA_OPERATION: operation } };
+		if (!haEnabled) return await utils.execFile(certbotCommand, args, opts);
+		return await withCertificateOrder(async (operation) => {
+			const execOpts = {
+				...opts,
+				env: { ...process.env, ...opts?.env, NPM_HA_OPERATION: operation },
+				timeout: certificateTimeout,
+				killSignal: "SIGKILL",
+			};
 			if (args.includes("webroot") || (args[0] === "renew" && args.includes("http"))) {
 				if (args.includes("webroot")) args[args.indexOf("webroot")] = "manual";
 				else args.push("--authenticator", "manual");
-				args.push("--manual-auth-hook", "node /app/scripts/ha-acme.js auth",
-					"--manual-cleanup-hook", "node /app/scripts/ha-acme.js cleanup");
+				args.push(
+					"--manual-auth-hook",
+					"node /app/scripts/ha-acme.js auth",
+					"--manual-cleanup-hook",
+					"node /app/scripts/ha-acme.js cleanup",
+				);
 			}
-		}
-		return await utils.execFile(certbotCommand, args, execOpts);
+			return await utils.execFile(certbotCommand, args, execOpts);
+		});
 	} catch (err) {
 		if (err instanceof error.CommandError) {
 			const secrets = credentialValues(credentials);

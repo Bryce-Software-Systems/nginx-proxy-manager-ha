@@ -9,6 +9,13 @@ class ClusterModel extends Objection {
 		return super.knex(...args);
 	}
 
+	// Objection's eager graph fetches normally start several related queries
+	// concurrently. With a transaction they share one PostgreSQL connection.
+	static getConcurrency(knex) {
+		// biome-ignore lint/complexity/noThisInStatic: retain the inherited method's subclass receiver.
+		return knex?.isTransaction || transactionScope.getStore() ? 1 : super.getConcurrency(knex);
+	}
+
 	$parseDatabaseJson(json, options) {
 		return protect(this.constructor.tableName, super.$parseDatabaseJson(json, options), true);
 	}

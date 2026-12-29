@@ -16,6 +16,7 @@ import { bypassesInspection } from "./ha-nginx.js";
 import { checkWriter, verifySchema } from "./ha-schema.js";
 import { policyFor } from "./ha-security.js";
 import { createReporter } from "./ha-status.js";
+import { configureMutation, mutationWatchdog, setMutationPhase } from "./ha-transaction.js";
 
 let identity;
 let revision = 0n;
@@ -194,7 +195,7 @@ export async function startHA() {
 
 // The transaction lock is released by PostgreSQL on disconnect. An external CA
 // action additionally needs a durable reservation that survives an uncertain commit.
-export async function reserveOrder() {
+async function reserveOrder() {
 	const scope = transactionScope.getStore();
 	if (!scope) throw new Error("Certificate operation outside HA transaction");
 	if (!scope.operation) {
@@ -213,6 +214,19 @@ export async function reserveOrder() {
 	return scope.operation;
 }
 
+// Leave the durable reservation in place on failure, including a timeout. Only
+// the transaction committing the certificate and snapshot may remove it.
+export async function withCertificateOrder(run) {
+	const scope = transactionScope.getStore();
+	const operation = await reserveOrder();
+	await setMutationPhase(scope.trx, scope.watchdog, true);
+	try {
+		return await run(operation);
+	} finally {
+		await setMutationPhase(scope.trx, scope.watchdog, false);
+	}
+}
+
 // Applies the global default to proxy hosts created by this change, and forgets deleted ones
 function protect_new_hosts(value, before, after) {
 	const id = (name) => /^nginx\/proxy_host\/(\d+)\.conf$/.exec(name)?.[1];
@@ -229,9 +243,16 @@ async function mutate(fn, scheduled = false) {
 	let next;
 	let nextSecurity;
 	let nextSummary;
+	const watchdog = mutationWatchdog((phase) => {
+		logger.error(`HA ${phase} timed out; restarting backend to release the writer lock`);
+		// Do not race a still-running route against a new candidate directory.
+		// Exiting closes the DB sockets; s6 restarts the backend from durable state.
+		process.exit(1);
+	});
+	watchdog.arm("configuration change");
 	try {
 		await pool.transaction(async (trx) => {
-			await trx.raw("SET LOCAL lock_timeout = '8s'");
+			await configureMutation(trx, watchdog);
 			await trx.raw("SELECT pg_advisory_xact_lock(982401, 1)");
 			if ((await verifySchema(trx)) !== identity) throw new Error("Wrong HA writer");
 			if (scheduled) {
@@ -246,7 +267,7 @@ async function mutate(fn, scheduled = false) {
 			dir = stage(state);
 			point("work", dir);
 			const before = state.security ?? defaultSecurity();
-			const scope = { pool, trx, security: structuredClone(before) };
+			const scope = { pool, trx, watchdog, security: structuredClone(before) };
 			await transactionScope.run(scope, fn);
 			if (scope.operation) {
 				await trx("npm_ha.challenge").where({ operation: scope.operation }).delete();
@@ -273,6 +294,7 @@ async function mutate(fn, scheduled = false) {
 			summary = nextSummary;
 		}
 	} finally {
+		watchdog.clear();
 		if (dir && active !== dir) {
 			point("work", active);
 			discard(dir);
