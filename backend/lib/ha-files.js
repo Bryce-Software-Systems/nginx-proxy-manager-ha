@@ -1,8 +1,6 @@
-import { execFile } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
 import { parsePolicy } from "../appsec/policy.js";
 import { defaultSecurity, importedSecurity } from "../appsec/security.js";
 import { objectKey, sealObject } from "../appsec/store.js";
@@ -11,6 +9,7 @@ import { convertSqlite } from "./ha-convert.js";
 import { open, protect, protectedFields, seal, unlock } from "./ha-crypto.js";
 import { bypassesInspection, instanceConf } from "./ha-nginx.js";
 import { applySecurity } from "./ha-security.js";
+import { runValidator } from "./ha-validator.js";
 
 const base = "/data/.ha";
 const directories = ["nginx", "access", "custom_ssl", "letsencrypt"];
@@ -25,7 +24,6 @@ const empty = [
 	"custom",
 ];
 const limit = 32 * 1024 * 1024;
-const run = promisify(execFile);
 
 function validLink(name, target) {
 	return (
@@ -217,16 +215,6 @@ export async function validate(dir, security = defaultSecurity(), { bypass } = {
 		),
 		{ mode: 0o600 },
 	);
-	try {
-		await run("/usr/sbin/nginx", ["-t", "-p", "/etc/nginx/", "-c", dir + "/nginx.conf"], {
-			timeout: 30000,
-			killSignal: "SIGKILL",
-		});
-	} catch (err) {
-		// Do not log a command's output, which may contain user configuration.
-		throw new Error(
-			err.killed ? "HA Nginx candidate validation timed out" : "HA Nginx candidate validation failed",
-		);
-	}
+	await runValidator("/usr/sbin/nginx", ["-t", "-p", "/etc/nginx/", "-c", dir + "/nginx.conf"]);
 	return summary;
 }
