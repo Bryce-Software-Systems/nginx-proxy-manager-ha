@@ -18,6 +18,13 @@ test("HA defaults to verified TLS and bounded pool", () => {
 	assert.equal(options.ssl.rejectUnauthorized, true);
 	assert.deepEqual(options.pool, { min: 0, max: 5, idleTimeoutMillis: 30000 });
 });
+test("HA permits explicit TLS opt-out only without a CA", () => {
+	assert.equal(postgresOptions({ ...valid, DB_POSTGRES_SSL: "false" }).ssl, false);
+	assert.throws(
+		() => postgresOptions({ ...valid, DB_POSTGRES_SSL: "false", DB_POSTGRES_SSL_CA: "example" }),
+		/requires TLS/,
+	);
+});
 for (const key of Object.keys(valid))
 	test(`requires ${key}`, () => assert.throws(() => postgresOptions({ ...valid, [key]: "" }), new RegExp(key)));
 for (const key of [

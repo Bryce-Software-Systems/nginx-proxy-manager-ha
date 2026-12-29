@@ -20,8 +20,8 @@ services:
       DB_POSTGRES_NAME: npm
       DB_POSTGRES_USER: npm_runtime
       DB_POSTGRES_PASSWORD__FILE: /run/secrets/npm_runtime_password
-      DB_POSTGRES_SSL: "true"
-      DB_POSTGRES_SSL_CA__FILE: /run/secrets/npm_database_ca
+      # Keep TLS enabled unless the entire database route is protected by a private encrypted network.
+      DB_POSTGRES_SSL: "${NPM_DB_SSL:-true}"
       DB_POSTGRES_POOL_MAX: "5"
       PUID: "1000"
       PGID: "1000"
@@ -34,10 +34,6 @@ services:
         gid: "1000"
         mode: 0400
       - source: npm_runtime_password
-        uid: "1000"
-        gid: "1000"
-        mode: 0400
-      - source: npm_database_ca
         uid: "1000"
         gid: "1000"
         mode: 0400
@@ -105,6 +101,4 @@ secrets:
   npm_state_key:
     external: true
   npm_runtime_password:
-    external: true
-  npm_database_ca:
     external: true

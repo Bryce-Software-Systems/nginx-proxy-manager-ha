@@ -1,0 +1,18 @@
+# Optional private database CA. Merge with compose.yml when NPM_DB_SSL=true.
+services:
+  npm:
+    environment:
+      DB_POSTGRES_SSL_CA__FILE: /run/secrets/npm_database_ca
+    secrets: [npm_database_ca]
+  migrate:
+    environment:
+      DB_POSTGRES_SSL_CA__FILE: /run/secrets/npm_database_ca
+    secrets: [npm_database_ca]
+  grant:
+    environment:
+      NPM_DB_CA_FILE: /run/secrets/npm_database_ca
+    secrets: [npm_database_ca]
+
+secrets:
+  npm_database_ca:
+    file: "${NPM_SECRETS:-./secrets}/npm_database_ca"

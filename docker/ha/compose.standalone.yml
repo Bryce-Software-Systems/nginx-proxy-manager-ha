@@ -23,12 +23,21 @@ services:
       retries: 20
 
   npm:
+    environment:
+      DB_POSTGRES_SSL_CA__FILE: /run/secrets/npm_database_ca
+    secrets: [npm_database_ca]
     depends_on:
       postgres: {condition: service_healthy}
   migrate:
+    environment:
+      DB_POSTGRES_SSL_CA__FILE: /run/secrets/npm_database_ca
+    secrets: [npm_database_ca]
     depends_on:
       postgres: {condition: service_healthy}
   grant:
+    environment:
+      NPM_DB_CA_FILE: /run/secrets/npm_database_ca
+    secrets: [npm_database_ca]
     depends_on:
       postgres: {condition: service_healthy}
 
@@ -36,6 +45,8 @@ volumes:
   postgres:
 
 secrets:
+  npm_database_ca:
+    file: "${NPM_SECRETS:-./secrets}/npm_database_ca"
   db_superuser_password:
     file: "${NPM_SECRETS:-./secrets}/db_superuser_password"
   db_server_key:

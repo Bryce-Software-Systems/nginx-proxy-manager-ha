@@ -12,7 +12,7 @@ Swarm secrets (all external, created once on a manager):
 
 | Secret | Contents | Used by |
 | --- | --- | --- |
-| `npm_database_ca` | PEM CA chain that signed the certificate served on 6432 | stack, migration |
+| `npm_database_ca` | Optional: PEM CA chain for a privately signed database certificate | TLS overlays, migration |
 | `npm_runtime_password` | Password of `npm_runtime` | stack |
 | `npm_migrator_password` | Password of `npm_migrator` | migration |
 | `npm_admin_email` | First administrator, in lower case | migration |
@@ -24,13 +24,32 @@ Stack environment variables:
 | Variable | Required | Value |
 | --- | --- | --- |
 | `NPM_IMAGE` | yes | Image reference, preferably `registry/path@sha256:...` |
-| `NPM_DB_HOST` | yes | DNS name in the certificate of the writer endpoint |
+| `NPM_DB_HOST` | yes | Writer endpoint hostname or IP (must match its certificate when TLS is enabled) |
+| `NPM_DB_SSL` | no (true) | `true` verifies the database server certificate; `false` disables PostgreSQL TLS explicitly |
+| `NPM_DB_CA_SECRET` | migration only, optional | Name of the Swarm secret containing a private database CA, normally `npm_database_ca` |
 | `NPM_HTTP_PORT` | no (80) | Published HTTP port |
 | `NPM_HTTPS_PORT` | no (443) | Published HTTPS port |
 | `NPM_ADMIN_PUBLISHED_PORT` | no (81) | Published management port |
 | `LE_STAGING` | no | `1` issues from the Let's Encrypt staging CA |
 
 The database name is `npm`, the port is 6432 and the roles are `npm_migrator` and `npm_runtime`.
+
+## Database transport security
+
+TLS is enabled and certificate verification is required by default. With a public CA, the base `stack.yml` and
+`compose.yml` use trusted roots. With a private CA, create `npm_database_ca`, use `stack.tls.yml` or `compose.tls.yml`
+alongside the base file, and set `NPM_DB_CA_SECRET=npm_database_ca` for the Swarm migration. There is no insecure
+certificate-verification mode or automatic fallback to plaintext.
+
+**Tailscale-only deployments:** set `NPM_DB_SSL=false` for both migration and runtime. Use the base file alone and do
+not create a CA secret. This disables PostgreSQL's own TLS, not HTTPS on the proxy. Only do this when the entire
+path to the database is protected, including the pooler-to-writer hop if applicable. Restrict database access to the
+approved private network and never publish the database or pooler to the internet. Unencrypted local/LAN hops are
+not protected by Tailscale unless routed through the tunnel.
+
+If upgrading an existing private-CA deployment, add the TLS overlay (or its secret and environment entries) to your
+stack/Compose configuration; the CA is no longer automatically mounted by the base files. The bundled standalone
+PostgreSQL staging configuration continues to use its generated private CA and must run with TLS enabled.
 
 ## 1. Publish the image
 
@@ -59,7 +78,8 @@ CREATE DATABASE npm OWNER npm_migrator;
 
 Add database `npm` and both roles to PgBouncer. Do not force a shared server role. Transaction and session pooling both
 work. Allow at least 15 runtime connections plus room for migration and maintenance. PgBouncer must require TLS from
-clients, and HAProxy must send only to the current Patroni primary (health check `/primary`, close sessions on demote).
+clients when TLS is enabled (or accept private non-TLS clients for an explicitly opted-out deployment). HAProxy must send
+only to the current Patroni primary (health check `/primary`, close sessions on demote).
 
 ## 3. Create the secrets
 
@@ -73,8 +93,10 @@ umask 077; openssl rand -hex 32 > npm_state_key
 regenerate it after deployment. Write each other value to a file of the same name, then on a manager:
 
 ```bash
-for s in npm_database_ca npm_runtime_password npm_migrator_password npm_admin_email npm_admin_password npm_state_key; do docker secret create "$s" "$s"; done
+for s in npm_runtime_password npm_migrator_password npm_admin_email npm_admin_password npm_state_key; do docker secret create "$s" "$s"; done
 ```
+
+For a private database CA only, also run `docker secret create npm_database_ca npm_database_ca`.
 
 ## 4. Check each node
 
@@ -83,6 +105,9 @@ On `static`, `static0` and `static1`:
 ```bash
 NPM_DB_HOST=writer.example.internal bash preflight.sh npm_database_ca
 ```
+
+For a publicly trusted certificate, omit the CA filename. For Tailscale-only database transport, run
+`NPM_DB_SSL=false NPM_DB_HOST=writer.example.internal bash preflight.sh` (TCP reachability, not authentication).
 
 The stack publishes 80, 443 and 81 in host mode. A node where one of them is taken, for example by an existing Nginx
 Proxy Manager or another reverse proxy, leaves its task `Pending`. Do not stop a live proxy to make room. Set the three
@@ -95,7 +120,9 @@ trusted TLS ingress or VPN.
 
 ## 5. Migrate once
 
-From `docker/ha` on a manager that has run `docker login`:
+From `docker/ha` on a manager that has run `docker login`. Before running the job, export `NPM_DB_SSL=false`
+for Tailscale-only transport, or export `NPM_DB_CA_SECRET=npm_database_ca` for privately signed TLS. Use the same
+`NPM_DB_SSL` value for migration and runtime.
 
 ```bash
 export NPM_DB_HOST=writer.example.internal NPM_IMAGE=REGISTRY/PATH/nginx-proxy-manager-ha@sha256:DIGEST
@@ -108,14 +135,17 @@ docker service ps --no-trunc "$job"; docker service logs "$job"
 
 Wait for `HA schema and bootstrap verified`. A failure prints a code, for example
 `ERR_TLS_CERT_ALTNAME_INVALID`, `SELF_SIGNED_CERT_IN_CHAIN`, `28P01` (password) or `42501` (permission). If the pooler
-refuses DDL, set `NPM_DB_HOST` and `NPM_MIGRATION_PORT` to a direct writer whose certificate the same CA signed.
+refuses DDL, set `NPM_DB_HOST` and `NPM_MIGRATION_PORT` to reach a direct writer with compatible transport security.
 
 Then grant the runtime role, as `npm_migrator`, and remove the job:
 
 ```bash
 psql "host=$NPM_DB_HOST port=6432 dbname=npm user=npm_migrator sslmode=verify-full sslrootcert=npm_database_ca" -v ON_ERROR_STOP=1 -f runtime.sql
-docker service rm "$job"
 ```
+
+For a Tailscale-only deployment use `sslmode=disable` instead of `sslmode=verify-full sslrootcert=npm_database_ca`;
+for publicly trusted TLS use the system CA bundle instead of `npm_database_ca`. Then remove the completed migration
+job with `docker service rm "$job"`.
 
 Run the job and then `runtime.sql` again after an upgrade that adds migrations.
 
@@ -127,6 +157,10 @@ set the variables from the table above and deploy. Without Portainer:
 ```bash
 docker stack deploy --with-registry-auth -c stack.yml npm
 ```
+
+If using a private CA, deploy with `-c stack.yml -c stack.tls.yml` instead. In Portainer, merge the overlay's
+`npm` environment and secrets entries and top-level `secrets` entry into the pasted stack. For Tailscale use the base
+stack and set `NPM_DB_SSL=false` in the stack environment variables.
 
 `docker service ps npm_npm` must show one running task on each of the three nodes. Every node needs about 1.6 GiB of tmpfs
 headroom in addition to process memory.
@@ -159,7 +193,7 @@ headroom in addition to process memory.
 
 - **Logs** are local to each task, rotated by size and lost when the task is replaced.
 - **Backups.** Back up the `public` and `npm_ha` schemas together and keep the state key separately. Restore to a fenced
-  writer with the original key, grants, CA and matching image before starting empty tasks. There is no online key
+  writer with the original key, grants, CA (if used) and matching image before starting empty tasks. There is no online key
   rotation.
 - **Rollback.** Roll back to a compatible image digest. To return to standalone, restore the pre-conversion backup
   separately. Never disable HA against the encrypted database.
@@ -307,9 +341,11 @@ docker build -t npm-tunnel:dev docker/cloudflared
 ```
 
 Create the database and the roles `npm_migrator` and `npm_runtime` as above. In `docker/ha`, run
-`./init-secrets.sh secrets admin@example.com`, then copy the database CA to `secrets/npm_database_ca`, replace the
-generated database passwords with the real ones and use the **same `npm_state_key` on every host**. Set `NPM_DB_HOST`
-and `NPM_NODE_NAME`, then migrate once from one host:
+`./init-secrets.sh secrets admin@example.com`, replace the generated database passwords with the real ones and use the
+**same `npm_state_key` on every host**. For a private CA, copy it to `secrets/npm_database_ca` and add
+`-f compose.yml -f compose.tls.yml` to each Compose command. For Tailscale-only transport, set `NPM_DB_SSL=false`
+(in the shell or Compose `.env` file) and use only `compose.yml`; no CA file is required. Set `NPM_DB_HOST` and
+`NPM_NODE_NAME`, then migrate once from one host:
 
 ```bash
 docker compose --profile migrate run --rm migrate

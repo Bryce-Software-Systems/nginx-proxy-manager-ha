@@ -1,0 +1,16 @@
+# Optional private database CA. Merge with stack.yml when NPM_DB_SSL=true.
+version: "3.8"
+
+services:
+  npm:
+    environment:
+      DB_POSTGRES_SSL_CA__FILE: /run/secrets/npm_database_ca
+    secrets:
+      - source: npm_database_ca
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+
+secrets:
+  npm_database_ca:
+    external: true

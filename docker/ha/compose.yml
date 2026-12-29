@@ -8,8 +8,8 @@ x-database: &database
   DB_POSTGRES_HOST: "${NPM_DB_HOST:?Set the writer endpoint DNS name}"
   DB_POSTGRES_PORT: "${NPM_DB_PORT:-6432}"
   DB_POSTGRES_NAME: npm
-  DB_POSTGRES_SSL: "true"
-  DB_POSTGRES_SSL_CA__FILE: /run/secrets/npm_database_ca
+  # TLS verifies the server by default. Disable only on an entirely protected database route.
+  DB_POSTGRES_SSL: "${NPM_DB_SSL:-true}"
   DB_POSTGRES_POOL_MAX: "5"
 
 services:
@@ -35,7 +35,7 @@ services:
       DISABLE_IPV6: "true"
       S6_KILL_GRACETIME: "45000"
       S6_SERVICES_GRACETIME: "45000"
-    secrets: [npm_state_key, npm_runtime_password, npm_database_ca]
+    secrets: [npm_state_key, npm_runtime_password]
     tmpfs:
       - /data:size=512m
       # Separate so that a burst of logging cannot fill the configuration tmpfs
@@ -73,7 +73,7 @@ services:
       DB_POSTGRES_PASSWORD__FILE: /run/secrets/npm_migrator_password
       INITIAL_ADMIN_EMAIL__FILE: /run/secrets/npm_admin_email
       INITIAL_ADMIN_PASSWORD__FILE: /run/secrets/npm_admin_password
-    secrets: [npm_state_key, npm_migrator_password, npm_database_ca, npm_admin_email, npm_admin_password]
+    secrets: [npm_state_key, npm_migrator_password, npm_admin_email, npm_admin_password]
     tmpfs:
       - /data
 
@@ -82,15 +82,30 @@ services:
     profiles: [migrate]
     entrypoint: [bash, -ec]
     command:
-      - PGPASSWORD="$$(cat /run/secrets/npm_migrator_password)" psql -v ON_ERROR_STOP=1 -f /sql/runtime.sql
+      - |
+        case "$$NPM_DB_SSL" in
+          true)
+            export PGSSLMODE=verify-full
+            export PGSSLROOTCERT="$${NPM_DB_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}"
+            ;;
+          false)
+            if [ -n "$${NPM_DB_CA_FILE:-}" ]; then
+              echo "A database CA requires TLS" >&2
+              exit 2
+            fi
+            export PGSSLMODE=disable
+            unset PGSSLROOTCERT
+            ;;
+          *) echo "NPM_DB_SSL must be true or false" >&2; exit 2 ;;
+        esac
+        PGPASSWORD="$$(cat /run/secrets/npm_migrator_password)" psql -v ON_ERROR_STOP=1 -f /sql/runtime.sql
     environment:
       PGHOST: "${NPM_DB_HOST:?}"
       PGPORT: "${NPM_DB_PORT:-6432}"
       PGDATABASE: npm
       PGUSER: npm_migrator
-      PGSSLMODE: verify-full
-      PGSSLROOTCERT: /run/secrets/npm_database_ca
-    secrets: [npm_migrator_password, npm_database_ca]
+      NPM_DB_SSL: "${NPM_DB_SSL:-true}"
+    secrets: [npm_migrator_password]
     volumes:
       - ./runtime.sql:/sql/runtime.sql:ro
 
@@ -107,8 +122,6 @@ services:
 secrets:
   npm_state_key:
     file: "${NPM_SECRETS:-./secrets}/npm_state_key"
-  npm_database_ca:
-    file: "${NPM_SECRETS:-./secrets}/npm_database_ca"
   npm_runtime_password:
     file: "${NPM_SECRETS:-./secrets}/npm_runtime_password"
   npm_migrator_password:
