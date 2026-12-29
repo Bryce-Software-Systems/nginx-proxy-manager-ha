@@ -217,6 +217,16 @@ export async function validate(dir, security = defaultSecurity(), { bypass } = {
 		),
 		{ mode: 0o600 },
 	);
-	await run("/usr/sbin/nginx", ["-t", "-p", "/etc/nginx/", "-c", dir + "/nginx.conf"]);
+	try {
+		await run("/usr/sbin/nginx", ["-t", "-p", "/etc/nginx/", "-c", dir + "/nginx.conf"], {
+			timeout: 30000,
+			killSignal: "SIGKILL",
+		});
+	} catch (err) {
+		// Do not log a command's output, which may contain user configuration.
+		throw new Error(
+			err.killed ? "HA Nginx candidate validation timed out" : "HA Nginx candidate validation failed",
+		);
+	}
 	return summary;
 }

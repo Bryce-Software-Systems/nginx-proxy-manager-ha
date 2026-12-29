@@ -12,6 +12,7 @@ import internalProxyHost from "../internal/proxy-host.js";
 import { unlock } from "../lib/ha-crypto.js";
 import { withCertificateOrder } from "../lib/ha-runtime.js";
 import { checkWriter } from "../lib/ha-schema.js";
+import utils from "../lib/utils.js";
 import { configureMutation, mutationWatchdog } from "../lib/ha-transaction.js";
 import User from "../models/user.js";
 
@@ -82,6 +83,39 @@ test("quick DNS certificate and proxy-host creation commits without overlapping 
 	assert.ok(certificate.meta.encrypted.startsWith("v1:"));
 	assert.equal(await pool("npm_ha.acme").first(), undefined);
 	await lockIsFree();
+});
+
+test("existing-certificate proxy-host creation defers legacy nginx tests to the HA generation validator", {
+	timeout: 30000,
+}, async (t) => {
+	unlock(await checkWriter());
+	const owner = await User.query().first();
+	const certificate = await pool("certificate").first();
+	assert.ok(certificate, "the preceding quick certificate test created a certificate");
+	const access = { can: async () => ({ permission_visibility: "all" }), token: { getUserId: () => owner.id } };
+	const legacy = t.mock.method(utils, "execFile", async () => {
+		throw new Error("Legacy nginx -t or reload must not execute during an HA mutation");
+	});
+	// Stub filesystem writes only: exercise the actual configure(), test(),
+	// reload() and metadata update path used by proxy-host creation.
+	t.mock.method(internalNginx, "deleteConfig", async () => {});
+	const generate = t.mock.method(internalNginx, "generateConfig", async () => {});
+	const row = await mutation(() =>
+		internalProxyHost.create(access, {
+			domain_names: [`existing-${randomUUID()}.invalid`],
+			forward_host: "127.0.0.1",
+			forward_port: 81,
+			forward_scheme: "http",
+			certificate_id: certificate.id,
+			ssl_forced: true,
+			access_list_id: 0,
+		}),
+	);
+	assert.equal(row.certificate_id, certificate.id);
+	assert.equal(generate.mock.callCount(), 1);
+	assert.equal(legacy.mock.callCount(), 0);
+	await lockIsFree();
+	await assert.rejects(internalNginx.test(), /outside HA mutation/);
 });
 
 test("after an external CA succeeds but local work fails, rollback releases the lock and preserves the reservation", async () => {

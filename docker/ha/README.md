@@ -178,7 +178,9 @@ headroom in addition to process memory.
 
 ## Operating notes
 
-- **Rejected edits.** If Nginx rejects a configuration, the UI shows `Operation unavailable` and nothing changes.
+- **Rejected edits.** The complete compiled HA candidate is tested before the database commit, not the default
+  standalone nginx.conf. The candidate test is limited to 30 seconds; on failure, the transaction rolls back and
+  the previous generation continues serving. The UI shows `Operation unavailable`.
 - **Write timeouts.** Ordinary configuration changes have a two-minute backend watchdog and a PostgreSQL idle
   transaction timeout of two minutes and 30 seconds. During Certbot execution, the process timeout is ten minutes,
   the backend watchdog is ten minutes and 30 seconds, and the database idle transaction timeout is eleven minutes.

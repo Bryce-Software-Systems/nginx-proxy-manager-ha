@@ -4,8 +4,14 @@ import net from "node:net";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import _ from "lodash";
+import { transactionScope } from "../db.js";
 import errs from "../lib/error.js";
-import { assertAccessListRenderable, assertHostRenderable, isTokenSafe, unsafeValueError } from "../lib/nginx-values.js";
+import {
+	assertAccessListRenderable,
+	assertHostRenderable,
+	isTokenSafe,
+	unsafeValueError,
+} from "../lib/nginx-values.js";
 import utils from "../lib/utils.js";
 import { debug, nginx as logger } from "../logger.js";
 import accessListModel from "../models/access_list.js";
@@ -130,7 +136,14 @@ const internalNginx = {
 	/**
 	 * @returns {Promise}
 	 */
-	test: () => {
+	test: async () => {
+		if (haEnabled) {
+			// The upstream test opens the default nginx.conf, not the compiled HA
+			// generation. It can hang while initializing the OpenAppSec module.
+			// mutate() validates the actual staged generation before committing.
+			if (!transactionScope.getStore()?.trx) throw new Error("Nginx validation outside HA mutation");
+			return;
+		}
 		debug(logger, "Testing Nginx configuration");
 		return utils.execFile("/usr/sbin/nginx", ["-t", "-g", "error_log off;"]);
 	},
