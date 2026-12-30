@@ -10,12 +10,13 @@ import { showSuccess } from "src/notifications";
 type Hosts = SecurityStatus["hosts"];
 
 // Makes existing hosts inherit the global policy, after showing which ones change
-export default function ApplyPolicy({ hosts, policy }: { hosts: Hosts; policy: string }) {
+export default function ApplyPolicy({ hosts, policy, mode }: { hosts: Hosts; policy: string; mode: string }) {
 	const { mutate, isPending } = useApplySecurityPolicy();
 	// The hosts as they were when the dialog opened, so that the list does not change under the administrator
 	const [affected, setAffected] = useState<Hosts | null>(null);
 	const [skipped, setSkipped] = useState<number[]>([]);
 	const [error, setError] = useState("");
+	const modeName = intl.formatMessage({ id: `security.mode.${mode}` });
 	const candidates = hosts.filter((host) => host.configuration !== "inherit");
 	const chosen = (affected ?? []).filter((host) => !skipped.includes(host.id)).map((host) => host.id);
 
@@ -60,6 +61,11 @@ export default function ApplyPolicy({ hosts, policy }: { hosts: Hosts; policy: s
 					<p>
 						<T id="security.apply.confirm" data={{ name: policy }} />
 					</p>
+					<p>
+						<strong>
+							<T id="security.effective-mode" data={{ mode: modeName }} />
+						</strong>
+					</p>
 					{affected?.map((host) => (
 						<label className="form-check" key={host.id}>
 							<input
@@ -72,6 +78,17 @@ export default function ApplyPolicy({ hosts, policy }: { hosts: Hosts; policy: s
 								{host.domainNames.join(", ")}
 								<span className="badge bg-secondary-lt ms-2">
 									<T id={`security.configuration.${host.configuration}`} />
+								</span>
+								<span className="ms-2 text-secondary">
+									<T
+										id={
+											host.configuration === "disabled"
+												? "security.off"
+												: `security.mode.${host.mode}`
+										}
+									/>
+									{" → "}
+									{modeName}
 								</span>
 							</span>
 						</label>

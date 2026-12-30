@@ -10,7 +10,8 @@ export interface HostSecuritySettings {
 		enabled: boolean;
 		policy: string | null;
 		mode: "policy" | "prevent" | "detect";
-		failOpen: boolean;
+		// null follows the global failure behaviour
+		failOpen: boolean | null;
 		exceptions: SecurityException[];
 	};
 	rateLimit: { requestsPerSecond: number; burst: number };
@@ -26,7 +27,7 @@ export interface HostSecuritySettings {
 export interface HostSecurity {
 	appsec: boolean;
 	settings: HostSecuritySettings;
-	effective: { policy: string; name: string; mode: string; confidence: string };
+	effective: { policy: string; name: string; mode: string; confidence: string; failOpen: boolean };
 }
 
 export interface SecurityPolicy {
@@ -37,7 +38,13 @@ export interface SecurityPolicy {
 
 export interface SecurityGlobal {
 	appsec: boolean;
-	defaults: { protectNewHosts: boolean; policy: string; retentionDays: number };
+	defaults: {
+		protectNewHosts: boolean;
+		policy: string;
+		mode: "prevent" | "detect";
+		failOpen: boolean;
+		retentionDays: number;
+	};
 	builtin: Record<string, SecurityPolicy>;
 	policies: Record<string, SecurityPolicy>;
 	base: string;
@@ -63,6 +70,7 @@ export interface SecurityStatus {
 		mode: string;
 		policy: string;
 		failOpen: boolean;
+		failOpenInherited: boolean;
 		exceptions: number;
 		configuration: "inherit" | "custom" | "disabled";
 		deployment: { replicas: number; active: number; pending: string[] };

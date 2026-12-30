@@ -42,3 +42,5 @@ export const withConfiguration = (waf: Waf, configuration: HostConfiguration, gl
 	const custom = hostConfiguration({ ...waf, enabled: true }) === "custom";
 	return { ...waf, enabled: true, policy: custom ? waf.policy : globalPolicy };
 };
+
+export const failureLabel = (failOpen: boolean) => (failOpen ? "security.failure.open" : "security.failure.closed");

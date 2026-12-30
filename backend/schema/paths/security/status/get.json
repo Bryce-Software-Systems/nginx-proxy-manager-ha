@@ -37,7 +37,8 @@
 									"protected",
 									"fail_open",
 									"fail_closed",
-									"bypassed"
+									"bypassed",
+									"fail_open_inherited"
 								],
 								"properties": {
 									"protected": {
@@ -56,6 +57,9 @@
 										"minimum": 0
 									},
 									"bypassed": {
+										"type": "boolean"
+									},
+									"fail_open_inherited": {
 										"type": "boolean"
 									}
 								}
@@ -138,12 +142,17 @@
 										"fail_open",
 										"exceptions",
 										"configuration",
-										"deployment"
+										"deployment",
+										"fail_open_inherited"
 									],
 									"properties": {
 										"configuration": {
 											"type": "string",
-											"enum": ["inherit", "custom", "disabled"]
+											"enum": [
+												"inherit",
+												"custom",
+												"disabled"
+											]
 										},
 										"id": {
 											"type": "integer",
@@ -196,6 +205,9 @@
 													}
 												}
 											}
+										},
+										"fail_open_inherited": {
+											"type": "boolean"
 										}
 									}
 								}

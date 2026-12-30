@@ -100,6 +100,8 @@ export default function Dashboard() {
 		totals
 			.filter((item) => item.action === action && domains.includes(item.host))
 			.reduce((sum, item) => sum + item.total, 0);
+	const failureActions = ["InspectionBlocked", "InspectionAllowed"];
+	const hostFailures = (domains: string[]) => failureActions.reduce((sum, a) => sum + hostTotal(domains, a), 0);
 	const protectedCount = hosts.filter((host) => host.protected).length;
 	const pendingCount = hosts.filter((host) => host.enabled && host.deployment.pending.length).length;
 
@@ -129,6 +131,8 @@ export default function Dashboard() {
 				/>
 				<Stat label="security.blocked" value={count("Prevent")} color="red" />
 				<Stat label="security.detected" value={count("Detect")} color="yellow" />
+				<Stat label="security.failures.blocked" value={count("InspectionBlocked")} color="orange" />
+				<Stat label="security.failures.allowed" value={count("InspectionAllowed")} color="azure" />
 			</div>
 
 			<Model />
@@ -163,6 +167,7 @@ export default function Dashboard() {
 							{ ...security.data.builtin, ...security.data.policies }[security.data.defaults.policy]
 								?.name ?? ""
 						}
+						mode={security.data.defaults.mode}
 					/>
 				) : null}
 				<Table
@@ -176,6 +181,7 @@ export default function Dashboard() {
 						"security.exceptions",
 						"security.blocked",
 						"security.detected",
+						"security.failures",
 					]}
 					rows={hosts.map((host) => ({
 						key: host.id,
@@ -217,6 +223,7 @@ export default function Dashboard() {
 							host.exceptions,
 							hostTotal(host.domainNames, "Prevent"),
 							hostTotal(host.domainNames, "Detect"),
+							hostFailures(host.domainNames),
 						],
 					}))}
 				/>
@@ -239,7 +246,13 @@ export default function Dashboard() {
 						cells: [
 							new Date(event.time).toLocaleString(),
 							event.host,
-							event.action,
+							failureActions.includes(event.action) ? (
+								<span key="action" className="badge bg-orange-lt">
+									<T id={`security.action.${event.action}`} />
+								</span>
+							) : (
+								event.action
+							),
 							event.incident,
 							event.sourceIp,
 							`${event.method} ${event.path} ${event.matched ? `(${event.matched})` : ""}`,
@@ -250,7 +263,7 @@ export default function Dashboard() {
 				/>
 			</Section>
 
-			<Settings data={security.data} />
+			<Settings data={security.data} hosts={hosts} />
 			<div className="my-3">
 				<Link to="/audit-log">
 					<T id="security.audit" />

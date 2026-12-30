@@ -5,6 +5,15 @@ const clip = (value, length) =>
 		.replace(/[^\x20-\x7e]/g, "?")
 		.slice(0, length);
 
+// No query string, and path segments that look like tokens are masked
+const maskPath = (value) =>
+	clip(
+		String(value ?? "")
+			.split(/[?;#]/)[0]
+			.replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]"),
+		200,
+	);
+
 export function parseEvent(line) {
 	const start = line.indexOf('{"eventTime"');
 	if (start < 0 || !line.includes('"Security"')) return null;
@@ -16,18 +25,40 @@ export function parseEvent(line) {
 	}
 	const data = event.eventData ?? {};
 	if (event.eventAudience !== "Security" || !data.securityAction) return null;
-	const path = String(data.httpUriPath ?? "").split(/[?;#]/)[0];
 	return {
 		time: new Date(`${String(event.eventTime).replace(/Z?$/, "Z")}`),
-		host: clip(data.httpHostName, 253),
+		// Clients such as Docker name the port in the Host header. Events are counted per domain.
+		host: clip(String(data.httpHostName ?? "").replace(/:\d+$/, ""), 253),
 		action: clip(data.securityAction, 20),
 		incident: clip(data.waapIncidentType ?? data.incidentType ?? event.eventName, 80),
 		severity: clip(event.eventSeverity, 20),
 		source_ip: clip(data.sourceIP, 64),
 		method: clip(data.httpMethod, 10),
-		// Path segments that look like tokens are masked
-		path: clip(path.replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]"), 200),
+		path: maskPath(data.httpUriPath),
 		matched: clip([data.matchedLocation, data.matchedParameter].filter(Boolean).join(": "), 120),
+	};
+}
+
+// Written to a host's error log by the attachment module for a request it could not inspect. This is not a detected
+// attack. Anchored to the start of the line: everything after it, the request line included, comes from the client.
+const failure =
+	/^(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d:\d\d) \[warn\] \d+#\d+: \*\d+ npm-inspection-failure reason=([a-z-]+) action=(allowed|blocked), client: ([^,]+), server: ([^,]*), request: "([A-Z]+) ([^" ]*)/;
+
+export function parseFailure(line) {
+	const match = failure.exec(line);
+	if (!match) return null;
+	const [, year, month, day, time, reason, action, client, server, method, uri] = match;
+	return {
+		// Nginx writes local time
+		time: new Date(`${year}-${month}-${day}T${time}`),
+		host: clip(server, 253),
+		action: action === "blocked" ? "InspectionBlocked" : "InspectionAllowed",
+		incident: clip(reason, 80),
+		severity: "",
+		source_ip: clip(client, 64),
+		method: clip(method, 10),
+		path: maskPath(uri),
+		matched: "",
 	};
 }
 

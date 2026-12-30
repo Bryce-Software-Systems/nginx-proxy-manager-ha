@@ -71,7 +71,10 @@
 									]
 								},
 								"fail_open": {
-									"type": "boolean"
+									"type": [
+										"boolean",
+										"null"
+									]
 								},
 								"exceptions": {
 									"type": "array",
@@ -234,7 +237,10 @@
 												]
 											},
 											"fail_open": {
-												"type": "boolean"
+												"type": [
+													"boolean",
+													"null"
+												]
 											},
 											"exceptions": {
 												"type": "array",
@@ -340,7 +346,8 @@
 									"policy",
 									"name",
 									"mode",
-									"confidence"
+									"confidence",
+									"fail_open"
 								],
 								"properties": {
 									"policy": {
@@ -354,6 +361,9 @@
 									},
 									"confidence": {
 										"type": "string"
+									},
+									"fail_open": {
+										"type": "boolean"
 									}
 								}
 							}

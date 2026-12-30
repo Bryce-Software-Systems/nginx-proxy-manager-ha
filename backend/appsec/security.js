@@ -12,26 +12,43 @@ export const builtinPolicies = {
 	monitor: { name: "Monitor only", mode: "detect", confidence: "high" },
 };
 
-// Version 2 turned inheritance of the global policy on for new hosts
-const securityVersion = 2;
+// Version 2 turned inheritance of the global policy on for new hosts. Version 3 made the enforcement mode and the
+// failure behaviour global settings of their own.
+const securityVersion = 3;
 
 export const defaultSecurity = (base = defaultPolicy) => ({
 	version: securityVersion,
-	defaults: { protect_new_hosts: true, policy: "recommended", retention_days: 30 },
+	defaults: { protect_new_hosts: true, policy: "recommended", mode: "prevent", fail_open: false, retention_days: 30 },
 	policies: {},
 	hosts: {},
 	base,
 });
 
 // Settings as stored by an earlier release. Inheritance is switched on once; switching it off afterwards sticks.
+// Nothing changes how a host is treated: the global mode is taken from the policy that used to decide it, and the
+// policy id is kept, so replicas of the earlier release resolve the same during a rolling update.
 export function upgradeSecurity(security) {
 	if (!security) return defaultSecurity();
 	if (security.version >= securityVersion) return security;
-	return { ...security, version: securityVersion, defaults: { ...security.defaults, protect_new_hosts: true } };
+	const defaults = { ...security.defaults };
+	if (!(security.version >= 2)) defaults.protect_new_hosts = true;
+	defaults.mode = allPolicies(security)[defaults.policy]?.mode ?? "prevent";
+	defaults.fail_open = false;
+	// Every host used to have its own failure behaviour, closed unless chosen otherwise. Hosts that follow the
+	// global policy and still have that default now follow the global failure behaviour, which starts out closed.
+	const hosts = Object.fromEntries(
+		Object.entries(security.hosts ?? {}).map(([id, host]) => {
+			const waf = { ...defaultHost().waf, ...host.waf };
+			const follows = !waf.enabled || (waf.policy === null && waf.mode === "policy");
+			return [id, follows && waf.fail_open === false ? { ...host, waf: { ...waf, fail_open: null } } : host];
+		}),
+	);
+	return { ...security, version: securityVersion, defaults, hosts };
 }
 
 export const defaultHost = () => ({
-	waf: { enabled: false, policy: null, mode: "policy", fail_open: false, exceptions: [] },
+	// policy, mode "policy" and fail_open null follow the global settings
+	waf: { enabled: false, policy: null, mode: "policy", fail_open: null, exceptions: [] },
 	rate_limit: { requests_per_second: 0, burst: 0 },
 	connection_limit: 0,
 	ip_allow: [],
@@ -95,7 +112,8 @@ export function validateHost(input, security) {
 	onlyKeys(host.waf, template.waf, "waf");
 	host.waf = { ...template.waf, ...host.waf };
 	const { waf } = host;
-	require_(typeof waf.enabled === "boolean" && typeof waf.fail_open === "boolean", "waf switches must be booleans");
+	require_(typeof waf.enabled === "boolean", "waf.enabled must be a boolean");
+	require_(waf.fail_open === null || typeof waf.fail_open === "boolean", "waf.fail_open must be a boolean or null");
 	require_(waf.policy === null || Object.hasOwn(allPolicies(security), waf.policy), "Unknown security policy");
 	require_(["policy", "prevent", "detect"].includes(waf.mode), "waf.mode must be policy, prevent or detect");
 	require_(Array.isArray(waf.exceptions) && waf.exceptions.length <= 100, "Too many exceptions");
@@ -145,6 +163,8 @@ export function validateGlobal({ defaults, policies, base }) {
 	onlyKeys(defaults, template, "defaults");
 	const merged = { ...template, ...defaults };
 	require_(typeof merged.protect_new_hosts === "boolean", "protect_new_hosts must be a boolean");
+	require_(["prevent", "detect"].includes(merged.mode), "Invalid enforcement mode");
+	require_(typeof merged.fail_open === "boolean", "fail_open must be a boolean");
 	integer(merged.retention_days, 3650, "Retention");
 	require_(merged.retention_days >= 1, "Retention must be at least one day");
 	require_(
@@ -179,8 +199,11 @@ export function effectiveHost(security, id) {
 	const policies = allPolicies(security);
 	const key = host.waf.policy ?? security.defaults.policy;
 	const policy = policies[key] ?? builtinPolicies.recommended;
-	const mode = host.waf.mode === "policy" ? policy.mode : host.waf.mode;
-	return { ...host, effective: { policy: key, name: policy.name, mode, confidence: policy.confidence } };
+	// A policy chosen for the host brings its own mode; otherwise the global enforcement mode applies
+	const inherited = host.waf.policy === null ? security.defaults.mode : policy.mode;
+	const mode = host.waf.mode === "policy" ? (inherited ?? policy.mode) : host.waf.mode;
+	const fail_open = host.waf.fail_open ?? security.defaults.fail_open ?? false;
+	return { ...host, effective: { policy: key, name: policy.name, mode, confidence: policy.confidence, fail_open } };
 }
 
 // Settings for hosts imported together with a local_policy.yaml. hosts: rows of proxy_host.
@@ -230,7 +253,10 @@ export function nginxHost(security, id, { appsec, inspect, caFile }) {
 	const http = [];
 	const server = [];
 	const name = `npm_sec_${Number(id)}`;
-	if (appsec && inspect && host.waf.enabled) server.push("cp-nano-nginx-attachment on;");
+	if (appsec && inspect && host.waf.enabled) {
+		server.push("cp-nano-nginx-attachment on;");
+		if (host.effective.fail_open) server.push("cp-nano-fail-open on;");
+	}
 	const { requests_per_second, burst } = host.rate_limit;
 	if (requests_per_second) {
 		http.push(`limit_req_zone $binary_remote_addr zone=${name}_req:2m rate=${requests_per_second}r/s;`);

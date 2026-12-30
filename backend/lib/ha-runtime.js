@@ -145,7 +145,7 @@ function bypassFor(value) {
 	if (!bypassed) return undefined;
 	return new Set(
 		Object.keys(value.hosts)
-			.filter((id) => effectiveHost(value, id).waf.fail_open)
+			.filter((id) => effectiveHost(value, id).effective.fail_open)
 			.map(Number),
 	);
 }

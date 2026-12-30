@@ -44,11 +44,11 @@ export function applySecurity(dir, security, { appsec, bypass = new Set() }) {
 			hostsHeader(policyFingerprints(security, hosts)) + renderSecurityPolicy(security, hosts),
 			{ mode: 0o600 },
 		);
-	const enabled = hosts.map(({ id }) => ({ id, ...effectiveHost(security, id).waf })).filter((host) => host.enabled);
+	const enabled = hosts.map(({ id }) => ({ id, ...effectiveHost(security, id) })).filter((host) => host.waf.enabled);
 	return {
 		protected: enabled.length,
-		fail_open: enabled.filter((host) => host.fail_open).map((host) => host.id),
-		fail_closed: enabled.filter((host) => !host.fail_open).length,
+		fail_open: enabled.filter((host) => host.effective.fail_open).map((host) => host.id),
+		fail_closed: enabled.filter((host) => !host.effective.fail_open).length,
 	};
 }
 

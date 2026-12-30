@@ -9,7 +9,7 @@ import pg from "pg";
 import { postgresOptions, retryDelay } from "../lib/ha.js";
 import { unlock } from "../lib/ha-crypto.js";
 import { createProbes } from "../lib/ha-health.js";
-import { createBuffer, parseEvent } from "./events.js";
+import { createBuffer, parseEvent, parseFailure } from "./events.js";
 import { createController, createEngine } from "./model-agent.js";
 import { createRollout } from "./model-rollout.js";
 import { policyHosts, policyRevision } from "./policy.js";
@@ -136,6 +136,8 @@ const buffer = createBuffer();
 const tail = createTail("/var/log/nano_agent", /^cp-nano-http-transaction-handler\.log/, (line) =>
 	buffer.add(parseEvent(line)),
 );
+// Requests the attachment could not inspect, reported in the hosts' error logs
+const failures = createTail("/data/logs", /^proxy-host-\d+_error\.log$/, (line) => buffer.add(parseFailure(line)));
 
 async function flush() {
 	const { rows, dropped } = buffer.take();
@@ -218,6 +220,7 @@ for (;;) {
 	await delay(2000);
 	try {
 		tail();
+		failures();
 		const loaded = enforcing();
 		// The first policy is the one the agent found when it started
 		if (loaded && !status.healthy && status.revision === "0") {

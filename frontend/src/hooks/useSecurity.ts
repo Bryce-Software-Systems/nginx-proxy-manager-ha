@@ -18,7 +18,7 @@ import {
 } from "src/api/backend";
 
 export const defaultHostSecurity = (): HostSecuritySettings => ({
-	waf: { enabled: false, policy: null, mode: "policy", failOpen: false, exceptions: [] },
+	waf: { enabled: false, policy: null, mode: "policy", failOpen: null, exceptions: [] },
 	rateLimit: { requestsPerSecond: 0, burst: 0 },
 	connectionLimit: 0,
 	ipAllow: [],

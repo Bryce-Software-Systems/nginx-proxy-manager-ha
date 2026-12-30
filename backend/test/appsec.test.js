@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { load } from "js-yaml";
-import { createBuffer, parseEvent } from "../appsec/events.js";
+import { createBuffer, parseEvent, parseFailure } from "../appsec/events.js";
 import { canaryHost, defaultPolicy, PolicyError, parsePolicy, policyHeader, policyRevision } from "../appsec/policy.js";
 import {
 	defaultHost,
@@ -16,6 +16,7 @@ import {
 	importedSecurity,
 	inheritGlobalPolicy,
 	nginxHost,
+	protectedHost,
 	renderSecurityPolicy,
 	SecurityError,
 	upgradeSecurity,
@@ -292,7 +293,7 @@ test("inheriting hosts follow the global policy, and applying it keeps everythin
 	assert.notEqual(hostFingerprint(security, 1, ["a.test"]), fingerprint);
 
 	security.hosts[3] = validateHost({ waf: { enabled: true, policy: "strict" } }, security);
-	security.defaults.policy = "monitor";
+	security.defaults.mode = "detect";
 	assert.equal(effectiveHost(security, 1).effective.mode, "detect");
 	assert.equal(effectiveHost(security, 2).effective.mode, "detect");
 	assert.equal(effectiveHost(security, 3).effective.policy, "strict");
@@ -307,4 +308,62 @@ test("inheritance is switched on once for stored settings and can then be switch
 	assert.deepEqual(upgraded.hosts, old.hosts);
 	upgraded.defaults.protect_new_hosts = false;
 	assert.equal(upgradeSecurity(upgraded).defaults.protect_new_hosts, false);
+});
+
+test("upgrading keeps every host's mode and failure behaviour", () => {
+	const security = secured();
+	security.version = 2;
+	security.defaults = { protect_new_hosts: true, policy: "monitor", retention_days: 30 };
+	const stored = (waf) => ({
+		...defaultHost(),
+		waf: { ...defaultHost().waf, enabled: true, fail_open: false, ...waf },
+	});
+	security.hosts = {
+		1: stored({}),
+		2: stored({ fail_open: true }),
+		3: stored({ mode: "prevent" }),
+		4: stored({ policy: "strict" }),
+	};
+	const before = [1, 2, 3, 4].map((id) => effectiveHost({ ...security, defaults: { ...security.defaults } }, id));
+	const upgraded = upgradeSecurity(security);
+	assert.equal(upgraded.defaults.mode, "detect");
+	assert.equal(upgraded.defaults.fail_open, false);
+	assert.deepEqual(
+		[1, 2, 3, 4].map((id) => effectiveHost(upgraded, id).effective.mode),
+		["detect", "detect", "prevent", "prevent"],
+	);
+	assert.deepEqual(
+		[1, 2, 3, 4].map((id) => effectiveHost(upgraded, id).effective.fail_open),
+		before.map((host) => host.waf.fail_open),
+	);
+	// Only the inheriting host that had the default now follows the global failure behaviour
+	assert.deepEqual(
+		[1, 2, 3, 4].map((id) => upgraded.hosts[id].waf.fail_open),
+		[null, true, false, false],
+	);
+});
+
+test("global failure behaviour reaches inheriting hosts and leaves overrides alone", () => {
+	const security = defaultSecurity();
+	security.hosts = { 1: protectedHost(), 2: protectedHost() };
+	security.hosts[2].waf.fail_open = false;
+	const directives = (id) => nginxHost(security, id, { appsec: true, inspect: true }).server;
+	assert.ok(!directives(1).includes("cp-nano-fail-open on;"));
+	security.defaults.fail_open = true;
+	assert.ok(directives(1).includes("cp-nano-fail-open on;"));
+	assert.ok(!directives(2).includes("cp-nano-fail-open on;"));
+	security.defaults.mode = "detect";
+	assert.equal(effectiveHost(security, 1).effective.mode, "detect");
+});
+
+test("a request that could not be inspected is recorded apart from attacks", () => {
+	const line =
+		'2026/12/30 16:18:23 [warn] 939#939: *396 npm-inspection-failure reason=processing-timeout action=blocked, client: 10.0.0.9, server: registry.test, request: "PUT /v2/a/blobs/uploads/0123456789abcdef0123456789abcdef?_state=secret HTTP/1.1", host: "registry.test"';
+	const event = parseFailure(line);
+	assert.equal(event.action, "InspectionBlocked");
+	assert.equal(event.incident, "processing-timeout");
+	assert.equal(event.host, "registry.test");
+	assert.equal(event.path, "/v2/a/blobs/uploads/[redacted]");
+	// Text from the client cannot forge a record
+	assert.equal(parseFailure(`2026/12/30 16:18:23 [warn] 1#1: *1 upstream timed out, request: "GET /${line}"`), null);
 });

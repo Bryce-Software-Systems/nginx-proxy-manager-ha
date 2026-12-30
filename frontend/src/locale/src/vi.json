@@ -749,6 +749,12 @@
 	"security.action": {
 		"defaultMessage": "Hành động"
 	},
+	"security.action.InspectionAllowed": {
+		"defaultMessage": "Lỗi kiểm tra, đã cho qua"
+	},
+	"security.action.InspectionBlocked": {
+		"defaultMessage": "Lỗi kiểm tra, đã từ chối"
+	},
 	"security.add-policy": {
 		"defaultMessage": "Thêm chính sách"
 	},
@@ -831,10 +837,13 @@
 		"defaultMessage": "Chính sách tùy chỉnh"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Chính sách chung"
+		"defaultMessage": "Chính sách bảo mật"
 	},
 	"security.defaults": {
 		"defaultMessage": "Mặc định và chính sách"
+	},
+	"security.defaults.confirm": {
+		"defaultMessage": "{total} proxy host theo thiết lập chung và sẽ thay đổi."
 	},
 	"security.deployment-state": {
 		"defaultMessage": "Áp dụng trên"
@@ -850,6 +859,9 @@
 	},
 	"security.detected": {
 		"defaultMessage": "Chỉ phát hiện (24 giờ)"
+	},
+	"security.effective-mode": {
+		"defaultMessage": "Chế độ thực thi có hiệu lực: {mode}"
 	},
 	"security.events": {
 		"defaultMessage": "Sự kiện bảo mật"
@@ -872,14 +884,35 @@
 	"security.exceptions": {
 		"defaultMessage": "Ngoại lệ"
 	},
-	"security.fail-open": {
-		"defaultMessage": "Cho phép yêu cầu khi không thể kiểm tra"
-	},
 	"security.fail-open.badge": {
 		"defaultMessage": "Cho qua khi lỗi"
 	},
 	"security.fail-open.warning": {
 		"defaultMessage": "Khi tác nhân ngừng hoạt động, yêu cầu đến dịch vụ của bạn mà không được kiểm tra. Các cuộc tấn công trong thời gian đó không bị chặn. Hãy tắt tùy chọn này cho máy chủ sản xuất."
+	},
+	"security.failure": {
+		"defaultMessage": "Hành vi khi gặp lỗi"
+	},
+	"security.failure.closed": {
+		"defaultMessage": "Chặn (fail closed)"
+	},
+	"security.failure.help": {
+		"defaultMessage": "Điều xảy ra với yêu cầu không thể kiểm tra. Việc này tách biệt với phát hiện tấn công."
+	},
+	"security.failure.inherit": {
+		"defaultMessage": "Theo thiết lập chung: {name}"
+	},
+	"security.failure.open": {
+		"defaultMessage": "Cho qua (fail open)"
+	},
+	"security.failures": {
+		"defaultMessage": "Lỗi kiểm tra (24 giờ)"
+	},
+	"security.failures.allowed": {
+		"defaultMessage": "Cho qua không kiểm tra (24 giờ)"
+	},
+	"security.failures.blocked": {
+		"defaultMessage": "Bị từ chối: chưa kiểm tra (24 giờ)"
 	},
 	"security.frame-options": {
 		"defaultMessage": "Tiêu đề X-Frame-Options"
