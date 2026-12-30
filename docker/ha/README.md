@@ -137,17 +137,42 @@ Wait for `HA schema and bootstrap verified`. A failure prints a code, for exampl
 `ERR_TLS_CERT_ALTNAME_INVALID`, `SELF_SIGNED_CERT_IN_CHAIN`, `28P01` (password) or `42501` (permission). If the pooler
 refuses DDL, set `NPM_DB_HOST` and `NPM_MIGRATION_PORT` to reach a direct writer with compatible transport security.
 
-Then grant the runtime role, as `npm_migrator`, and remove the job:
+The job also grants `npm_runtime` what it needs, in the same transaction, and fails if it cannot: there is no separate
+grant step. Remove the completed job with `docker service rm "$job"`.
+
+For a database or runtime role with other names, export `NPM_DB_NAME` (also set it on the stack) and
+`NPM_DB_RUNTIME_USER`.
+
+## Upgrading a running Swarm deployment
+
+Back up the database first. Then on a manager, from `docker/ha` of the release you are upgrading to:
 
 ```bash
-psql "host=$NPM_DB_HOST port=6432 dbname=npm user=npm_migrator sslmode=verify-full sslrootcert=npm_database_ca" -v ON_ERROR_STOP=1 -f runtime.sql
+NPM_IMAGE=REGISTRY/PATH/nginx-proxy-manager-ha@sha256:DIGEST bash upgrade.sh npm_npm
 ```
 
-For a Tailscale-only deployment use `sslmode=disable` instead of `sslmode=verify-full sslrootcert=npm_database_ca`;
-for publicly trusted TLS use the system CA bundle instead of `npm_database_ca`. Then remove the completed migration
-job with `docker service rm "$job"`.
+It reads the database host, port, name (for example `npm_import`), runtime role, TLS setting, CA secret, state key
+secret, networks and placement from the running service, and needs the `npm_migrator_password` secret
+(`NPM_MIGRATOR_SECRET` and `NPM_MIGRATOR_USER` override the names). It runs the migration job and **stops without
+touching the service if the job fails**. Only then does it replace the tasks one at a time, changing nothing but the
+image. Afterwards set `NPM_IMAGE` to the same digest wherever the stack is defined (for example Portainer), or a later
+redeploy puts the old image back.
 
-Run the job and then `runtime.sql` again after an upgrade that adds migrations.
+**Upgrading to database schema 5 (ML model management) is not fully rolling.** Releases before it require the exact
+schema and migration history they know. From the moment the job commits until a node's task is replaced, that node:
+
+- keeps serving proxied traffic with its last configuration;
+- refuses management requests (503);
+- **cannot start again** if its container restarts. Do not reboot nodes during the upgrade.
+
+Each node is unreachable while its own task is replaced, about a minute or more; a load balancer that uses
+`/health/traffic` sends requests to the others. If the update pauses, fix the cause and run the command again. Do not
+roll back to the old image: it cannot start on schema 5. Going back means restoring the backup.
+
+**Later releases** can upgrade without this window when their migrations are additive: schema 5 and later accept a newer
+schema that raises `schema_version` and `maximum_reader` and leaves `minimum_reader` at a value they satisfy. A migration
+that older instances cannot live with must raise `minimum_reader`, and every release that adds an upstream or HA
+migration must raise `schema_version`.
 
 ## 6. Deploy in Portainer
 
@@ -209,7 +234,10 @@ headroom in addition to process memory.
 - **Logs** are local to each task, rotated by size and lost when the task is replaced.
 - **Backups.** Back up the `public` and `npm_ha` schemas together and keep the state key separately. Restore to a fenced
   writer with the original key, grants, CA (if used) and matching image before starting empty tasks. There is no online key
-  rotation.
+  rotation. Uploaded ML models are part of the backup.
+- **ML model.** Upload and activate it on the Security page. Read the
+  [memory needs and limits](../../docs/src/ha/WAF.md#machine-learning-model) before activating: none of it was tested
+  with a genuine advanced model or on a Swarm.
 - **Rollback.** Roll back to a compatible image digest. To return to standalone, restore the pre-conversion backup
   separately. Never disable HA against the encrypted database.
 - **Limits.** Encrypted configuration and certificate files are capped at 32 MiB in total. Editing files inside a task
@@ -246,7 +274,7 @@ dc() { docker compose --env-file staging.env -p npm-staging -f compose.yml -f co
 Initialise the database and start:
 
 ```bash
-dc --profile migrate run --rm migrate && dc --profile migrate run --rm grant && dc up -d
+dc --profile migrate run --rm migrate && dc up -d
 ```
 
 The UI is on `127.0.0.1:81` and health on `127.0.0.1:8089`. Reach them over SSH, or set `NPM_ADMIN_BIND` and
@@ -273,6 +301,8 @@ Checklist:
   command with `-u` restores it
 - [ ] `dc up -d --force-recreate npm`: everything comes back from the database
 - [ ] Request a certificate from the Let's Encrypt staging CA (needs public port 80)
+- [ ] With the advanced model: upload and activate it, check that every instance shows its version and the test attack
+  still gets 403, then recreate the container and check again
 - [ ] `dc stop postgres`: traffic continues and changes are refused. `dc start postgres` recovers
 - [ ] Back up the database, restore it into an empty one and start with the same key
 - [ ] Watch memory for several days
@@ -326,7 +356,7 @@ written.
    docker compose --profile migrate run --rm -v /path/to/import:/import:ro -e NPM_HA_IMPORT=/import migrate
    ```
 
-5. Run `runtime.sql` (the `grant` service), start the instances and check every host, access list and certificate
+5. Start the instances and check every host, access list and certificate
    before moving traffic.
 
 **WAF after an import.** When `local_policy.yaml` is present it becomes the base policy, every imported proxy host is
@@ -364,10 +394,6 @@ Create the database and the roles `npm_migrator` and `npm_runtime` as above. In 
 
 ```bash
 docker compose --profile migrate run --rm migrate
-```
-
-```bash
-docker compose --profile migrate run --rm grant
 ```
 
 ```bash

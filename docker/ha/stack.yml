@@ -17,7 +17,7 @@ services:
       LE_STAGING: "${LE_STAGING:-}"
       DB_POSTGRES_HOST: "${NPM_DB_HOST:?Set the writer endpoint DNS name}"
       DB_POSTGRES_PORT: "6432"
-      DB_POSTGRES_NAME: npm
+      DB_POSTGRES_NAME: "${NPM_DB_NAME:-npm}"
       DB_POSTGRES_USER: npm_runtime
       DB_POSTGRES_PASSWORD__FILE: /run/secrets/npm_runtime_password
       # Keep TLS enabled unless the entire database route is protected by a private encrypted network.

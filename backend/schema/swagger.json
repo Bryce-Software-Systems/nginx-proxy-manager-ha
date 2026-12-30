@@ -82,6 +82,21 @@
 				"$ref": "./paths/security/put.json"
 			}
 		},
+		"/security/model": {
+			"get": {
+				"$ref": "./paths/security/model/get.json"
+			}
+		},
+		"/security/model/upload": {
+			"put": {
+				"$ref": "./paths/security/model/upload/put.json"
+			}
+		},
+		"/security/model/activate": {
+			"post": {
+				"$ref": "./paths/security/model/activate/post.json"
+			}
+		},
 		"/security/status": {
 			"get": {
 				"$ref": "./paths/security/status/get.json"

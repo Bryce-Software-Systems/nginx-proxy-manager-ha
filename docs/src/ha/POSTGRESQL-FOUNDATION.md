@@ -2,7 +2,7 @@
 
 Use the [Swarm installation guide](https://github.com/Bryce-Software-Systems/nginx-proxy-manager-ha/tree/main/docker/ha) and the matching image from this checkout. HA is opt-in with `NPM_HA_ENABLED=true`. Standalone retains upstream storage and startup.
 
-The one-shot release job runs the upstream and HA migrations, encrypted state initialization and administrator bootstrap under a PostgreSQL transaction lock. Use a separate runtime account with the grants in `docker/ha/runtime.sql`. Verify the writer DNS name and CA on port 6432. Never use the migrator as a runtime login.
+The one-shot release job runs the upstream and HA migrations, encrypted state initialization and administrator bootstrap under a PostgreSQL transaction lock. Use a separate runtime account; the job grants it what `backend/ha-grants.sql` lists. Verify the writer DNS name and CA on port 6432. Never use the migrator as a runtime login.
 
 Each replica reads the encrypted snapshot into tmpfs, checks the signing keys, and runs `nginx -t` before starting Nginx. The management API serializes mutations on the writer. A validated file change and its database updates commit together. Other replicas poll every two seconds. They switch a symlink to a complete generation and signal a graceful reload. Existing proxy workers can keep serving while management returns 503. A cold task needs the writer.
 

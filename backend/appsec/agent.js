@@ -8,7 +8,10 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { postgresOptions, retryDelay } from "../lib/ha.js";
 import { unlock } from "../lib/ha-crypto.js";
+import { createProbes } from "../lib/ha-health.js";
 import { createBuffer, parseEvent } from "./events.js";
+import { createController, createEngine } from "./model-agent.js";
+import { createRollout } from "./model-rollout.js";
 import { policyHosts, policyRevision } from "./policy.js";
 import { createStore, prune } from "./store.js";
 import { createTail } from "./tail.js";
@@ -37,6 +40,17 @@ const pool = new pg.Pool({
 pool.on("error", (err) => log(`Database connection lost (${err.code || err.name})`));
 const query = (text, values) => pool.query(text, values);
 
+// A policy change reloads the processes a model change restarts, so they take turns
+let lane = Promise.resolve();
+const exclusive = (fn) => {
+	const result = lane.then(fn);
+	lane = result.catch(() => {});
+	return result;
+};
+const probes = createProbes({ appsec: true, status: () => null });
+const probe = async () => (await probes.waf()).code === 200;
+let controller;
+
 // revision and hosts describe the policy the agent is enforcing, never one that is only wanted
 const status = { revision: "0", hosts: {}, healthy: false, error: "starting" };
 let applied = "";
@@ -48,7 +62,13 @@ function replace(file, text, mode) {
 	renameSync(`${file}.new`, file);
 }
 
-const publish = () => replace(statusFile, JSON.stringify({ ...status, time: Date.now() }), 0o644);
+const publish = () =>
+	replace(
+		statusFile,
+		// The backend must not take hosts that fail open off inspection for a planned model change
+		JSON.stringify({ ...status, switching: controller?.isSwitching() ?? false, time: Date.now() }),
+		0o644,
+	);
 
 const read = (file) => {
 	try {
@@ -85,7 +105,7 @@ async function update() {
 	}
 	if (body(next) === body(rejected) && Date.now() < retryAt) return;
 	replace(policyFile, next, 0o600);
-	if (await applyFile()) {
+	if (await exclusive(applyFile)) {
 		applied = next;
 		rejected = "";
 		status.revision = revision;
@@ -155,6 +175,38 @@ while (!read(source)) await delay(1000);
 applied = read(source);
 replace(policyFile, applied, 0o600);
 
+controller = createController({
+	rollout: createRollout({ query, node }),
+	engine: createEngine({ probe }),
+	probe,
+	policyLoaded: enforcing,
+	publish: () => publish(),
+	exclusive,
+	log,
+});
+// The start script waits for this, so that the agent starts with the selected model or not at all
+for (let attempt = 0; ; attempt++) {
+	try {
+		await controller.boot();
+		break;
+	} catch (err) {
+		log(`Waiting for the selected ML model (${err.code || err.message})`);
+		await delay(retryDelay(attempt));
+	}
+}
+
+// Downloading and switching take a while and run beside status, events and policy updates
+let changing = false;
+async function changeModel() {
+	try {
+		await controller.tick();
+	} catch (err) {
+		log(`Model management unavailable (${err.code || err.message}). The loaded model stays in force.`);
+	} finally {
+		changing = false;
+	}
+}
+
 createStore({ query, syncPort: 8191, log }).listen(8190, "127.0.0.1", () => {
 	log("Learning storage ready");
 	writeFileSync("/tmp/npm-appsec-ready", "");
@@ -185,6 +237,10 @@ for (;;) {
 				});
 		}
 		publish();
+		if (!changing) {
+			changing = true;
+			changeModel();
+		}
 		if (Date.now() > flushAt) {
 			flushAt = Date.now() + 10000;
 			await flush();

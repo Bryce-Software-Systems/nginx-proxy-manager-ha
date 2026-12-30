@@ -25,7 +25,7 @@ for major in 15 17; do
  chmod 600 /tmp/key
  exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/cert -c ssl_key_file=/tmp/key'
 	sql() { docker exec "$network-$host" psql -U postgres -d npm -v ON_ERROR_STOP=1 -Atc "$1"; }
-	run() { docker exec -e DB_POSTGRES_HOST="$host" "$network-client" node "$@"; }
+	run() { docker exec -e DB_POSTGRES_HOST="$host" -e NPM_DB_RUNTIME_USER=runtime "$network-client" node "$@"; }
 	for attempt in {1..60}; do
 		if docker exec "$network-$host" pg_isready -h 127.0.0.1 -U postgres > /dev/null; then break; fi
 		sleep 1
@@ -37,6 +37,7 @@ for major in 15 17; do
 		docker exec -e NPM_HA_ENABLED=false -e DB_POSTGRES_HOST="$host" "$network-client" node --input-type=module -e 'import {migrateUp} from "./migrate.js";import db from "./db.js";await migrateUp();await db().destroy()'
 	fi
 	run integration/ha.js missing
+	sql "create role runtime login password '$password'"
 	# Terminate the migrator after its transaction has acquired the coordination lock.
 	sql "CREATE FUNCTION delay_ddl() RETURNS event_trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(30); END'; CREATE EVENT TRIGGER slow ON ddl_command_start WHEN TAG IN ('CREATE TABLE','CREATE SCHEMA') EXECUTE FUNCTION delay_ddl()"
 	run scripts/ha-migrate.js &
@@ -57,7 +58,7 @@ for major in 15 17; do
 	done
 	for job in "${jobs[@]}"; do wait "$job"; done
 	run scripts/ha-migrate.js
-	sql "create role runtime login password '$password'; grant usage on schema npm_ha to runtime; grant select on all tables in schema npm_ha, public to runtime; grant insert,update,delete on public.setting, public.\"user\" to runtime; grant usage on all sequences in schema public to runtime"
+	sql "grant usage on schema npm_ha to runtime; grant select on all tables in schema npm_ha, public to runtime; grant insert,update,delete on public.setting, public.\"user\" to runtime; grant usage on all sequences in schema public to runtime"
 	run integration/ha.js privileged
 	# Upstream models have logical relations. Exercise enforced SQL constraints separately.
 	sql "create table fixture_child (owner_id int references public.\"user\"(id));"

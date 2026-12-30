@@ -52,6 +52,20 @@ route("/")
 		),
 	);
 
+route("/model").get(handle((_, access) => internalSecurity.getModel(access)));
+
+// The archive is the request body itself, so that it is read only once the administrator is known
+route("/model/upload").put(handle((req, access) => internalSecurity.uploadModel(access, req)));
+
+route("/model/activate").post(
+	handle(async (req, access) =>
+		internalSecurity.activateModel(
+			access,
+			(await apiValidator(getValidationSchema("/security/model/activate", "post"), req.body)).id,
+		),
+	),
+);
+
 route("/status").get(handle((_, access) => internalSecurity.status(access)));
 
 route("/events").get(

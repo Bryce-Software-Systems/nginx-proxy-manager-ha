@@ -148,6 +148,13 @@ export async function put({ url, params, data }: PutArgs, abortController?: Abor
 	return processResponse(response);
 }
 
+// The file is the request body itself
+export async function upload({ url, file }: { url: string; file: File }) {
+	const headers = { ...buildAuthHeader(), [contentTypeHeader]: "application/octet-stream" };
+	const response = await fetch(buildUrl({ url }), { method: "PUT", headers, body: file });
+	return processResponse(response);
+}
+
 interface DeleteArgs {
 	url: string;
 	params?: queryString.StringifiableRecord;

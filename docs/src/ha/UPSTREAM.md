@@ -65,7 +65,7 @@ is unchanged. Every such file needs a line in the inventory.
 - Upstream migrations (`backend/migrations/`) and fork migrations (`backend/ha-migrations/`) are separate and append
   only. Never edit or renumber either.
 - Run the one-time migration job after a sync that adds migrations. Runtime instances cannot change the schema.
-- Review each new upstream migration on PostgreSQL 15. New tables need a grant in `docker/ha/runtime.sql`
+- Review each new upstream migration on PostgreSQL 15. New tables need a grant in `backend/ha-grants.sql`
   (`verify.sh` checks this). New columns that hold secrets need an entry in `protectedFields` in
   `backend/lib/ha-crypto.js`.
 - New files that upstream writes under `/data` must be captured in PostgreSQL (`backend/lib/ha-files.js`) or be

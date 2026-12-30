@@ -1,15 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+	activateSecurityModel,
 	getHostSecurity,
 	getSecurity,
 	getSecurityEvents,
+	getSecurityModel,
 	getSecurityStatus,
 	type HostSecurity,
 	type HostSecuritySettings,
 	type SecurityEvent,
 	type SecurityGlobal,
+	type SecurityModelStatus,
 	type SecurityStatus,
 	updateSecurity,
+	uploadSecurityModel,
 } from "src/api/backend";
 
 export const defaultHostSecurity = (): HostSecuritySettings => ({
@@ -64,4 +68,34 @@ const useSetSecurity = () => {
 	});
 };
 
-export { useHostSecurity, useSecurity, useSecurityEvents, useSecurityStatus, useSetSecurity };
+const useSecurityModel = () =>
+	useQuery<SecurityModelStatus, Error>({
+		queryKey: ["security-model"],
+		queryFn: getSecurityModel,
+		refetchInterval: 5000,
+	});
+
+const useModelChange = <T>(mutationFn: (value: T) => Promise<unknown>) => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn,
+		onSettled: () => {
+			queryClient.invalidateQueries({ queryKey: ["security-model"] });
+			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+		},
+	});
+};
+
+const useUploadSecurityModel = () => useModelChange(uploadSecurityModel);
+const useActivateSecurityModel = () => useModelChange(activateSecurityModel);
+
+export {
+	useActivateSecurityModel,
+	useHostSecurity,
+	useSecurity,
+	useSecurityEvents,
+	useSecurityModel,
+	useSecurityStatus,
+	useSetSecurity,
+	useUploadSecurityModel,
+};

@@ -108,3 +108,45 @@ export async function getHostSecurity(id: number): Promise<HostSecurity> {
 export async function updateHostSecurity(id: number, data: HostSecuritySettings): Promise<HostSecurity> {
 	return await api.put({ url: `/security/hosts/${id}`, data });
 }
+
+export interface SecurityModelArchive {
+	id: number;
+	sha256: string;
+	size: number;
+	version: string;
+	uploadedAt: string;
+	validatedAt: string | null;
+	error: string;
+}
+
+export interface SecurityModelStatus {
+	appsec: boolean;
+	selected: boolean;
+	state: "idle" | "rolling" | "rolled_back";
+	error: string;
+	target: number | null;
+	previous: number | null;
+	models: SecurityModelArchive[];
+	replicas: {
+		name: string;
+		applied: string;
+		version: string;
+		state: string;
+		detail: string;
+		healthy: boolean;
+		secondsSinceSeen: number;
+	}[];
+	limits: { archive: number; unpacked: number };
+}
+
+export async function getSecurityModel(): Promise<SecurityModelStatus> {
+	return await api.get({ url: "/security/model" });
+}
+
+export async function uploadSecurityModel(file: File): Promise<SecurityModelArchive> {
+	return await api.upload({ url: "/security/model/upload", file });
+}
+
+export async function activateSecurityModel(id: number | null): Promise<SecurityModelStatus> {
+	return await api.post({ url: "/security/model/activate", data: { id } });
+}

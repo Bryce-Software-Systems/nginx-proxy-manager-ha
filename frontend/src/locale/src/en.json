@@ -605,6 +605,9 @@
 	"object.empty": {
 		"defaultMessage": "There are no {objects}"
 	},
+	"object.event.activated": {
+		"defaultMessage": "Activated {object}"
+	},
 	"object.event.created": {
 		"defaultMessage": "Created {object}"
 	},
@@ -620,8 +623,17 @@
 	"object.event.renewed": {
 		"defaultMessage": "Renewed {object}"
 	},
+	"object.event.reverted": {
+		"defaultMessage": "Reverted {object}"
+	},
+	"object.event.rolled-back": {
+		"defaultMessage": "Rolled back {object}"
+	},
 	"object.event.updated": {
 		"defaultMessage": "Updated {object}"
+	},
+	"object.event.uploaded": {
+		"defaultMessage": "Uploaded {object}"
 	},
 	"offline": {
 		"defaultMessage": "Offline"
@@ -730,6 +742,9 @@
 	},
 	"security": {
 		"defaultMessage": "Security"
+	},
+	"security-model": {
+		"defaultMessage": "ML model"
 	},
 	"security.action": {
 		"defaultMessage": "Action"
@@ -880,6 +895,84 @@
 	},
 	"security.mode.prevent": {
 		"defaultMessage": "Prevent"
+	},
+	"security.model": {
+		"defaultMessage": "Machine learning model"
+	},
+	"security.model.activate": {
+		"defaultMessage": "Activate"
+	},
+	"security.model.activate-confirm": {
+		"defaultMessage": "Instances switch one at a time. Each refuses requests for a few seconds while its inspection restarts. If the model fails to load, the previous one is restored."
+	},
+	"security.model.active": {
+		"defaultMessage": "Active model"
+	},
+	"security.model.advanced": {
+		"defaultMessage": "Advanced"
+	},
+	"security.model.basic": {
+		"defaultMessage": "Basic"
+	},
+	"security.model.checksum": {
+		"defaultMessage": "SHA-256"
+	},
+	"security.model.download": {
+		"defaultMessage": "Download the advanced model from the OpenAppSec portal"
+	},
+	"security.model.hint": {
+		"defaultMessage": "Upload open-appsec-advanced-model.tgz, up to {size}. Uploading does not activate it. The vendor publishes no signature, so only upload a file you downloaded from the official portal yourself."
+	},
+	"security.model.revert": {
+		"defaultMessage": "Revert to basic"
+	},
+	"security.model.revert-confirm": {
+		"defaultMessage": "The basic model detects less than the advanced one. Instances switch one at a time and refuse requests for a few seconds while inspection restarts."
+	},
+	"security.model.rolled-back": {
+		"defaultMessage": "The model change was rolled back. {reason}"
+	},
+	"security.model.rolling": {
+		"defaultMessage": "A model change is in progress. Instances switch one at a time."
+	},
+	"security.model.selected": {
+		"defaultMessage": "Selected"
+	},
+	"security.model.size": {
+		"defaultMessage": "File size"
+	},
+	"security.model.state.activating": {
+		"defaultMessage": "Activating"
+	},
+	"security.model.state.active": {
+		"defaultMessage": "Active"
+	},
+	"security.model.state.failed": {
+		"defaultMessage": "Failed"
+	},
+	"security.model.state.preparing": {
+		"defaultMessage": "Preparing"
+	},
+	"security.model.state.starting": {
+		"defaultMessage": "Starting"
+	},
+	"security.model.state.unreachable": {
+		"defaultMessage": "Not reporting"
+	},
+	"security.model.state.waiting": {
+		"defaultMessage": "Waiting"
+	},
+	"security.model.too-large": {
+		"defaultMessage": "The file is larger than {size}"
+	},
+	"security.model.upload": {
+		"defaultMessage": "Upload model"
+	},
+	"security.model.uploaded": {
+		"defaultMessage": "Uploaded"
+	},
+	"security.model.version": {
+		"defaultMessage": "Model version"
 	},
 	"security.none": {
 		"defaultMessage": "Nothing to show yet"

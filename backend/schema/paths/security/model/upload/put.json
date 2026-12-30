@@ -1,0 +1,77 @@
+{
+	"operationId": "uploadSecurityModel",
+	"summary": "Upload an advanced ML model archive without activating it (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"description": "open-appsec-advanced-model.tgz",
+		"required": true,
+		"content": {
+			"application/octet-stream": {
+				"schema": {
+					"type": "string",
+					"format": "binary"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"id",
+							"sha256",
+							"size",
+							"version",
+							"uploaded_at",
+							"validated_at",
+							"error"
+						],
+						"properties": {
+							"id": {
+								"type": "integer",
+								"minimum": 1
+							},
+							"sha256": {
+								"type": "string",
+								"pattern": "^[a-f0-9]{64}$"
+							},
+							"size": {
+								"type": "integer",
+								"minimum": 0
+							},
+							"version": {
+								"type": "string"
+							},
+							"uploaded_at": {
+								"type": "string"
+							},
+							"validated_at": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"error": {
+								"type": "string"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

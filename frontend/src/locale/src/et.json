@@ -605,6 +605,9 @@
 	"object.empty": {
 		"defaultMessage": "{objects} puuduvad"
 	},
+	"object.event.activated": {
+		"defaultMessage": "Aktiveeritud: {object}"
+	},
 	"object.event.created": {
 		"defaultMessage": "Loodud: {object}"
 	},
@@ -620,8 +623,17 @@
 	"object.event.renewed": {
 		"defaultMessage": "Uuendatud: {object}"
 	},
+	"object.event.reverted": {
+		"defaultMessage": "Tagasi võetud: {object}"
+	},
+	"object.event.rolled-back": {
+		"defaultMessage": "Tühistatud: {object}"
+	},
 	"object.event.updated": {
 		"defaultMessage": "Muudetud: {object}"
+	},
+	"object.event.uploaded": {
+		"defaultMessage": "Üles laaditud: {object}"
 	},
 	"offline": {
 		"defaultMessage": "Maas"
@@ -730,6 +742,9 @@
 	},
 	"security": {
 		"defaultMessage": "Turvalisus"
+	},
+	"security-model": {
+		"defaultMessage": "ML-mudel"
 	},
 	"security.action": {
 		"defaultMessage": "Tegevus"
@@ -880,6 +895,84 @@
 	},
 	"security.mode.prevent": {
 		"defaultMessage": "Tõkestamine"
+	},
+	"security.model": {
+		"defaultMessage": "Masinõppe mudel"
+	},
+	"security.model.activate": {
+		"defaultMessage": "Aktiveeri"
+	},
+	"security.model.activate-confirm": {
+		"defaultMessage": "Eksemplarid vahetavad mudelit ükshaaval. Igaüks keeldub päringutest mõne sekundi jooksul, kuni kontroll taaskäivitub. Kui mudel ei laadi, taastatakse eelmine."
+	},
+	"security.model.active": {
+		"defaultMessage": "Aktiivne mudel"
+	},
+	"security.model.advanced": {
+		"defaultMessage": "Täiustatud"
+	},
+	"security.model.basic": {
+		"defaultMessage": "Põhimudel"
+	},
+	"security.model.checksum": {
+		"defaultMessage": "SHA-256 kontrollsumma"
+	},
+	"security.model.download": {
+		"defaultMessage": "Laadi täiustatud mudel alla OpenAppSeci portaalist"
+	},
+	"security.model.hint": {
+		"defaultMessage": "Laadi üles open-appsec-advanced-model.tgz, kuni {size}. Üleslaadimine ei aktiveeri mudelit. Tootja allkirja ei avalda, seega laadi üles ainult fail, mille oled ise ametlikust portaalist alla laadinud."
+	},
+	"security.model.revert": {
+		"defaultMessage": "Naase põhimudelile"
+	},
+	"security.model.revert-confirm": {
+		"defaultMessage": "Põhimudel tuvastab vähem kui täiustatud mudel. Eksemplarid vahetavad mudelit ükshaaval ja keelduvad päringutest mõne sekundi jooksul, kuni kontroll taaskäivitub."
+	},
+	"security.model.rolled-back": {
+		"defaultMessage": "Mudelivahetus tühistati. {reason}"
+	},
+	"security.model.rolling": {
+		"defaultMessage": "Mudelivahetus on pooleli. Eksemplarid vahetavad mudelit ükshaaval."
+	},
+	"security.model.selected": {
+		"defaultMessage": "Valitud"
+	},
+	"security.model.size": {
+		"defaultMessage": "Faili suurus"
+	},
+	"security.model.state.activating": {
+		"defaultMessage": "Aktiveerimine"
+	},
+	"security.model.state.active": {
+		"defaultMessage": "Aktiivne"
+	},
+	"security.model.state.failed": {
+		"defaultMessage": "Ebaõnnestus"
+	},
+	"security.model.state.preparing": {
+		"defaultMessage": "Ettevalmistamine"
+	},
+	"security.model.state.starting": {
+		"defaultMessage": "Käivitumine"
+	},
+	"security.model.state.unreachable": {
+		"defaultMessage": "Ei anna teada"
+	},
+	"security.model.state.waiting": {
+		"defaultMessage": "Ootel"
+	},
+	"security.model.too-large": {
+		"defaultMessage": "Fail on suurem kui {size}"
+	},
+	"security.model.upload": {
+		"defaultMessage": "Laadi mudel üles"
+	},
+	"security.model.uploaded": {
+		"defaultMessage": "Üles laaditud"
+	},
+	"security.model.version": {
+		"defaultMessage": "Mudeli versioon"
 	},
 	"security.none": {
 		"defaultMessage": "Veel pole midagi näidata"

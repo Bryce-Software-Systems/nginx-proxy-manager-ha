@@ -7,7 +7,7 @@ x-database: &database
   NPM_HA_KEY__FILE: /run/secrets/npm_state_key
   DB_POSTGRES_HOST: "${NPM_DB_HOST:?Set the writer endpoint DNS name}"
   DB_POSTGRES_PORT: "${NPM_DB_PORT:-6432}"
-  DB_POSTGRES_NAME: npm
+  DB_POSTGRES_NAME: "${NPM_DB_NAME:-npm}"
   # TLS verifies the server by default. Disable only on an entirely protected database route.
   DB_POSTGRES_SSL: "${NPM_DB_SSL:-true}"
   DB_POSTGRES_POOL_MAX: "5"
@@ -60,7 +60,7 @@ services:
       retries: 3
     stop_grace_period: 60s
 
-  # Run once, and again after upgrades that change the schema
+  # Run once, and again after upgrades that change the schema. Also grants the runtime role its permissions.
   migrate:
     image: "${NPM_IMAGE:-npm-ha:dev}"
     profiles: [migrate]
@@ -76,38 +76,6 @@ services:
     secrets: [npm_state_key, npm_migrator_password, npm_admin_email, npm_admin_password]
     tmpfs:
       - /data
-
-  grant:
-    image: postgres:15
-    profiles: [migrate]
-    entrypoint: [bash, -ec]
-    command:
-      - |
-        case "$$NPM_DB_SSL" in
-          true)
-            export PGSSLMODE=verify-full
-            export PGSSLROOTCERT="$${NPM_DB_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}"
-            ;;
-          false)
-            if [ -n "$${NPM_DB_CA_FILE:-}" ]; then
-              echo "A database CA requires TLS" >&2
-              exit 2
-            fi
-            export PGSSLMODE=disable
-            unset PGSSLROOTCERT
-            ;;
-          *) echo "NPM_DB_SSL must be true or false" >&2; exit 2 ;;
-        esac
-        PGPASSWORD="$$(cat /run/secrets/npm_migrator_password)" psql -v ON_ERROR_STOP=1 -f /sql/runtime.sql
-    environment:
-      PGHOST: "${NPM_DB_HOST:?}"
-      PGPORT: "${NPM_DB_PORT:-6432}"
-      PGDATABASE: npm
-      PGUSER: npm_migrator
-      NPM_DB_SSL: "${NPM_DB_SSL:-true}"
-    secrets: [npm_migrator_password]
-    volumes:
-      - ./runtime.sql:/sql/runtime.sql:ro
 
   # Optional Cloudflare Tunnel connector: docker compose --profile tunnel up -d
   tunnel:

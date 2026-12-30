@@ -60,8 +60,11 @@ conf=/etc/cp/conf/cp-nano-http-transaction-handler-conf.json
 sed -i 's/"Container mode": \[/"Fail Open Mode state": [{"value": false}], "Container mode": [/' "$conf"
 grep -q '"Fail Open Mode state"' "$conf" || { log "Unable to set fail-closed mode"; stop 1; }
 
+# A model mounted by the operator is used until an administrator chooses one in the interface
 model=/advanced-model/open-appsec-advanced-model.tgz
 [ ! -f "$model" ] || tar -xzf "$model" -C /etc/cp/conf/waap
+# The choice made in the interface, staged by the sidecar from PostgreSQL
+(cd /app && exec node --max-old-space-size=64 scripts/appsec-model-boot.js) || { log "Unable to apply the selected ML model"; stop 1; }
 
 # The upstream log forwarder copies events, including matched request contents, to the container log. Events are
 # collected from the log files and redacted instead.
