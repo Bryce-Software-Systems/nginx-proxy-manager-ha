@@ -785,6 +785,9 @@
 	"security.blocked": {
 		"defaultMessage": "Blocked (24h)"
 	},
+	"security.blocked-requests": {
+		"defaultMessage": "Requests blocked"
+	},
 	"security.bypassed": {
 		"defaultMessage": "Inspection is unavailable on this instance. Hosts set to fail open are currently not protected."
 	},
@@ -802,6 +805,9 @@
 	},
 	"security.confidence": {
 		"defaultMessage": "Minimum confidence"
+	},
+	"security.confidence-levels": {
+		"defaultMessage": "Detections by confidence (low / medium / high)"
 	},
 	"security.confidence.critical": {
 		"defaultMessage": "Critical (fewest false positives)"
@@ -833,6 +839,12 @@
 	"security.count": {
 		"defaultMessage": "Count"
 	},
+	"security.coverage": {
+		"defaultMessage": "Collected by"
+	},
+	"security.coverage.replica": {
+		"defaultMessage": "{name}: {hours} h"
+	},
 	"security.custom-policies": {
 		"defaultMessage": "Custom policies"
 	},
@@ -862,6 +874,9 @@
 	},
 	"security.effective-mode": {
 		"defaultMessage": "Effective enforcement mode: {mode}"
+	},
+	"security.event-confidence": {
+		"defaultMessage": "Confidence"
 	},
 	"security.events": {
 		"defaultMessage": "Security events"
@@ -914,6 +929,9 @@
 	"security.failures.blocked": {
 		"defaultMessage": "Refused: not inspected (24h)"
 	},
+	"security.failures.refused-allowed": {
+		"defaultMessage": "Inspection failures (refused / allowed)"
+	},
 	"security.frame-options": {
 		"defaultMessage": "X-Frame-Options"
 	},
@@ -940,6 +958,60 @@
 	},
 	"security.ip-deny": {
 		"defaultMessage": "Block these addresses"
+	},
+	"security.learning": {
+		"defaultMessage": "Learning and protection readiness"
+	},
+	"security.learning.computed": {
+		"defaultMessage": "Computed"
+	},
+	"security.learning.elapsed": {
+		"defaultMessage": "Learning time"
+	},
+	"security.learning.error": {
+		"defaultMessage": "The last learning computation had a problem: {error}"
+	},
+	"security.learning.legitimate": {
+		"defaultMessage": "Legitimate requests"
+	},
+	"security.learning.level": {
+		"defaultMessage": "Learning level"
+	},
+	"security.learning.malicious": {
+		"defaultMessage": "Malicious requests"
+	},
+	"security.learning.next": {
+		"defaultMessage": "Next level"
+	},
+	"security.learning.recommendation": {
+		"defaultMessage": "open-appsec recommendation"
+	},
+	"security.learning.requests": {
+		"defaultMessage": "Requests learned from"
+	},
+	"security.learning.responses": {
+		"defaultMessage": "Responses (2xx / 4xx / 5xx)"
+	},
+	"security.learning.sources": {
+		"defaultMessage": "Unique sources"
+	},
+	"security.learning.stale": {
+		"defaultMessage": "Out of date"
+	},
+	"security.learning.switch": {
+		"defaultMessage": "Consider Prevent"
+	},
+	"security.learning.threats": {
+		"defaultMessage": "Threat levels (info / low / medium / high)"
+	},
+	"security.learning.unconfigured": {
+		"defaultMessage": "Learning levels and recommendations are unknown: no tuning database is configured (NPM_APPSEC_TUNING_DB)."
+	},
+	"security.learning.urls": {
+		"defaultMessage": "Unique URLs"
+	},
+	"security.learning.why": {
+		"defaultMessage": "Why"
 	},
 	"security.max-body": {
 		"defaultMessage": "Maximum request size (MB)"
@@ -1079,8 +1151,26 @@
 	"security.request": {
 		"defaultMessage": "Request"
 	},
+	"security.requests": {
+		"defaultMessage": "Inspected requests"
+	},
 	"security.retention": {
 		"defaultMessage": "Keep events for (days)"
+	},
+	"security.review": {
+		"defaultMessage": "False-positive review"
+	},
+	"security.review.counts": {
+		"defaultMessage": "{events} events, {sources} sources, {urls} URLs"
+	},
+	"security.review.help": {
+		"defaultMessage": "Patterns open-appsec suggests checking. If one is legitimate traffic, add an exception on the host's Security tab."
+	},
+	"security.review.none": {
+		"defaultMessage": "open-appsec has no suggestions to review."
+	},
+	"security.review.open-host": {
+		"defaultMessage": "Open host settings"
 	},
 	"security.revision": {
 		"defaultMessage": "Revision"
@@ -1100,6 +1190,9 @@
 	"security.state": {
 		"defaultMessage": "State"
 	},
+	"security.threat-percent": {
+		"defaultMessage": "Detected threats"
+	},
 	"security.time": {
 		"defaultMessage": "Time"
 	},
@@ -1108,6 +1201,9 @@
 	},
 	"security.unhealthy": {
 		"defaultMessage": "Unhealthy"
+	},
+	"security.unknown": {
+		"defaultMessage": "Unknown"
 	},
 	"security.verify-backend": {
 		"defaultMessage": "Verify the backend's TLS certificate"
@@ -1120,6 +1216,15 @@
 	},
 	"security.waf.unavailable": {
 		"defaultMessage": "The web application firewall is not enabled on this installation."
+	},
+	"security.window.24h": {
+		"defaultMessage": "24 hours"
+	},
+	"security.window.30d": {
+		"defaultMessage": "30 days"
+	},
+	"security.window.7d": {
+		"defaultMessage": "7 days"
 	},
 	"security.zero-unlimited": {
 		"defaultMessage": "0 means no limit."

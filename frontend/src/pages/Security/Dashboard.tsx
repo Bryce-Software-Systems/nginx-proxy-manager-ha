@@ -6,6 +6,7 @@ import { useSecurity, useSecurityEvents, useSecurityStatus } from "src/hooks";
 import { intl, T } from "src/locale";
 import { showProxyHostModal } from "src/modals";
 import ApplyPolicy from "./ApplyPolicy";
+import Learning from "./Learning";
 import Model from "./Model";
 import Settings from "./Settings";
 
@@ -135,6 +136,8 @@ export default function Dashboard() {
 				<Stat label="security.failures.allowed" value={count("InspectionAllowed")} color="azure" />
 			</div>
 
+			<Learning />
+
 			<Model />
 
 			<Section title="security.instances">
@@ -236,6 +239,7 @@ export default function Dashboard() {
 						"security.host",
 						"security.action",
 						"security.incident",
+						"security.event-confidence",
 						"security.source",
 						"security.request",
 						"security.instance",
@@ -254,6 +258,7 @@ export default function Dashboard() {
 								event.action
 							),
 							event.incident,
+							event.confidence,
 							event.sourceIp,
 							`${event.method} ${event.path} ${event.matched ? `(${event.matched})` : ""}`,
 							event.node,

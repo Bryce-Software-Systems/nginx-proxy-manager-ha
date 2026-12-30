@@ -785,6 +785,9 @@
 	"security.blocked": {
 		"defaultMessage": "Đã chặn (24 giờ)"
 	},
+	"security.blocked-requests": {
+		"defaultMessage": "Yêu cầu bị chặn"
+	},
 	"security.bypassed": {
 		"defaultMessage": "Không thể kiểm tra trên phiên bản này. Các máy chủ được đặt cho qua khi lỗi hiện không được bảo vệ."
 	},
@@ -802,6 +805,9 @@
 	},
 	"security.confidence": {
 		"defaultMessage": "Độ tin cậy tối thiểu"
+	},
+	"security.confidence-levels": {
+		"defaultMessage": "Phát hiện theo độ tin cậy (thấp / trung bình / cao)"
 	},
 	"security.confidence.critical": {
 		"defaultMessage": "Nghiêm trọng (ít cảnh báo sai nhất)"
@@ -833,6 +839,12 @@
 	"security.count": {
 		"defaultMessage": "Số lượng"
 	},
+	"security.coverage": {
+		"defaultMessage": "Được thu thập bởi"
+	},
+	"security.coverage.replica": {
+		"defaultMessage": "{name}: {hours} giờ"
+	},
 	"security.custom-policies": {
 		"defaultMessage": "Chính sách tùy chỉnh"
 	},
@@ -862,6 +874,9 @@
 	},
 	"security.effective-mode": {
 		"defaultMessage": "Chế độ thực thi có hiệu lực: {mode}"
+	},
+	"security.event-confidence": {
+		"defaultMessage": "Độ tin cậy"
 	},
 	"security.events": {
 		"defaultMessage": "Sự kiện bảo mật"
@@ -914,6 +929,9 @@
 	"security.failures.blocked": {
 		"defaultMessage": "Bị từ chối: chưa kiểm tra (24 giờ)"
 	},
+	"security.failures.refused-allowed": {
+		"defaultMessage": "Lỗi kiểm tra (từ chối / cho phép)"
+	},
 	"security.frame-options": {
 		"defaultMessage": "Tiêu đề X-Frame-Options"
 	},
@@ -940,6 +958,60 @@
 	},
 	"security.ip-deny": {
 		"defaultMessage": "Chặn các địa chỉ này"
+	},
+	"security.learning": {
+		"defaultMessage": "Quá trình học và mức độ sẵn sàng bảo vệ"
+	},
+	"security.learning.computed": {
+		"defaultMessage": "Thời điểm tính"
+	},
+	"security.learning.elapsed": {
+		"defaultMessage": "Thời gian học"
+	},
+	"security.learning.error": {
+		"defaultMessage": "Lần tính quá trình học gần nhất gặp sự cố: {error}"
+	},
+	"security.learning.legitimate": {
+		"defaultMessage": "Yêu cầu hợp lệ"
+	},
+	"security.learning.level": {
+		"defaultMessage": "Cấp độ học"
+	},
+	"security.learning.malicious": {
+		"defaultMessage": "Yêu cầu độc hại"
+	},
+	"security.learning.next": {
+		"defaultMessage": "Cấp độ tiếp theo"
+	},
+	"security.learning.recommendation": {
+		"defaultMessage": "Khuyến nghị của open-appsec"
+	},
+	"security.learning.requests": {
+		"defaultMessage": "Số yêu cầu dùng để học"
+	},
+	"security.learning.responses": {
+		"defaultMessage": "Phản hồi (2xx / 4xx / 5xx)"
+	},
+	"security.learning.sources": {
+		"defaultMessage": "Nguồn riêng biệt"
+	},
+	"security.learning.stale": {
+		"defaultMessage": "Đã cũ"
+	},
+	"security.learning.switch": {
+		"defaultMessage": "Cân nhắc chặn"
+	},
+	"security.learning.threats": {
+		"defaultMessage": "Mức đe dọa (thông tin / thấp / trung bình / cao)"
+	},
+	"security.learning.unconfigured": {
+		"defaultMessage": "Không rõ cấp độ học và khuyến nghị: chưa cấu hình cơ sở dữ liệu tinh chỉnh (NPM_APPSEC_TUNING_DB)."
+	},
+	"security.learning.urls": {
+		"defaultMessage": "URL riêng biệt"
+	},
+	"security.learning.why": {
+		"defaultMessage": "Lý do"
 	},
 	"security.max-body": {
 		"defaultMessage": "Kích thước yêu cầu tối đa (MB)"
@@ -1079,8 +1151,26 @@
 	"security.request": {
 		"defaultMessage": "Yêu cầu"
 	},
+	"security.requests": {
+		"defaultMessage": "Yêu cầu đã kiểm tra"
+	},
 	"security.retention": {
 		"defaultMessage": "Giữ sự kiện trong (ngày)"
+	},
+	"security.review": {
+		"defaultMessage": "Xem xét cảnh báo sai"
+	},
+	"security.review.counts": {
+		"defaultMessage": "{events} sự kiện, {sources} nguồn, {urls} URL"
+	},
+	"security.review.help": {
+		"defaultMessage": "Các mẫu open-appsec đề nghị kiểm tra. Nếu là lưu lượng hợp lệ, hãy thêm ngoại lệ trong thẻ Bảo mật của máy chủ."
+	},
+	"security.review.none": {
+		"defaultMessage": "open-appsec không có đề xuất nào cần xem xét."
+	},
+	"security.review.open-host": {
+		"defaultMessage": "Mở cài đặt máy chủ"
 	},
 	"security.revision": {
 		"defaultMessage": "Bản sửa đổi"
@@ -1100,6 +1190,9 @@
 	"security.state": {
 		"defaultMessage": "Trạng thái"
 	},
+	"security.threat-percent": {
+		"defaultMessage": "Mối đe dọa được phát hiện"
+	},
 	"security.time": {
 		"defaultMessage": "Thời gian"
 	},
@@ -1108,6 +1201,9 @@
 	},
 	"security.unhealthy": {
 		"defaultMessage": "Có lỗi"
+	},
+	"security.unknown": {
+		"defaultMessage": "Không rõ"
 	},
 	"security.verify-backend": {
 		"defaultMessage": "Xác minh chứng chỉ TLS của máy chủ phía sau"
@@ -1120,6 +1216,15 @@
 	},
 	"security.waf.unavailable": {
 		"defaultMessage": "Tường lửa ứng dụng web chưa được bật trên bản cài đặt này."
+	},
+	"security.window.24h": {
+		"defaultMessage": "24 giờ"
+	},
+	"security.window.30d": {
+		"defaultMessage": "30 ngày"
+	},
+	"security.window.7d": {
+		"defaultMessage": "7 ngày"
 	},
 	"security.zero-unlimited": {
 		"defaultMessage": "0 nghĩa là không giới hạn."

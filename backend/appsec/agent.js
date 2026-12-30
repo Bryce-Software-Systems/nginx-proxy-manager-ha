@@ -10,11 +10,13 @@ import { postgresOptions, retryDelay } from "../lib/ha.js";
 import { unlock } from "../lib/ha-crypto.js";
 import { createProbes } from "../lib/ha-health.js";
 import { createBuffer, parseEvent, parseFailure } from "./events.js";
+import { createLearning, createTraffic, detectionRow, readReports } from "./learning.js";
 import { createController, createEngine } from "./model-agent.js";
 import { createRollout } from "./model-rollout.js";
-import { policyHosts, policyRevision } from "./policy.js";
+import { policyAssets, policyHosts, policyRevision } from "./policy.js";
 import { createStore, prune } from "./store.js";
 import { createTail } from "./tail.js";
+import { createTuning } from "./tuning.js";
 
 // Written by the unprivileged backend; only its content is used
 const source = "/data/.ha/waf/local_policy.yaml";
@@ -133,18 +135,39 @@ function enforcing() {
 }
 
 const buffer = createBuffer();
-const tail = createTail("/var/log/nano_agent", /^cp-nano-http-transaction-handler\.log/, (line) =>
-	buffer.add(parseEvent(line)),
-);
+const traffic = createTraffic({ query, node });
+const tuning = createTuning({ env: process.env, options, log, storageQuery: query });
+const learning = createLearning({ query, node, tuning, log });
+const tail = createTail("/var/log/nano_agent", /^cp-nano-http-transaction-handler\.log/, (line) => {
+	const event = parseEvent(line);
+	buffer.add(event);
+	const detection = event && detectionRow(line);
+	if (!detection) return;
+	traffic.detection(detection);
+	learning.add(detection);
+});
 // Requests the attachment could not inspect, reported in the hosts' error logs
-const failures = createTail("/data/logs", /^proxy-host-\d+_error\.log$/, (line) => buffer.add(parseFailure(line)));
+const failures = createTail("/data/logs", /^proxy-host-\d+_error\.log$/, (line) => {
+	const failure = parseFailure(line);
+	buffer.add(failure);
+	if (failure) traffic.failure(failure);
+});
+
+// The agent's own traffic and threat counters, posted every ten minutes per application
+function onReport(body, tenant) {
+	for (const report of readReports(body)) {
+		traffic.report(report);
+		learning.add(report.row);
+	}
+	learning.seen(tenant);
+}
 
 async function flush() {
 	const { rows, dropped } = buffer.take();
 	if (dropped) log(`${dropped} security events were not recorded: buffer full`);
 	if (!rows.length) return;
 	const columns = ["time", "node", "host", "action", "incident", "severity", "source_ip", "method", "path"];
-	columns.push("matched", "count");
+	columns.push("matched", "count", "confidence");
 	const values = [];
 	const tuples = rows.map((row) => {
 		const start = values.length;
@@ -209,13 +232,16 @@ async function changeModel() {
 	}
 }
 
-createStore({ query, syncPort: 8191, log }).listen(8190, "127.0.0.1", () => {
+createStore({ query, syncPort: 8191, log, onReport }).listen(8190, "127.0.0.1", () => {
 	log("Learning storage ready");
 	writeFileSync("/tmp/npm-appsec-ready", "");
 });
 
 let flushAt = 0;
 let pruneAt = 0;
+let computing = false;
+// The domains the agent is enforcing a policy for: one application each
+const assets = () => policyAssets(applied);
 for (;;) {
 	await delay(2000);
 	try {
@@ -247,10 +273,23 @@ for (;;) {
 		if (Date.now() > flushAt) {
 			flushAt = Date.now() + 10000;
 			await flush();
+			await traffic.flush().catch((err) => log(`Statistics not saved (${err.code || err.message})`));
+			await learning.flush().catch((err) => log(`Learning events not saved (${err.code || err.message})`));
+		}
+		// Takes seconds and must not hold up status or events
+		if (!computing && status.healthy) {
+			computing = true;
+			learning
+				.compute(assets(), applied)
+				.catch((err) => log(`Learning statistics failed (${err.code || err.message})`))
+				.finally(() => {
+					computing = false;
+				});
 		}
 		if (Date.now() > pruneAt) {
 			pruneAt = Date.now() + 86400000;
 			await prune(query);
+			await learning.prune().catch((err) => log(`Learning events not pruned (${err.code || err.message})`));
 		}
 	} catch (err) {
 		log(`Sidecar error (${err.code || err.message}). The loaded policy stays active.`);

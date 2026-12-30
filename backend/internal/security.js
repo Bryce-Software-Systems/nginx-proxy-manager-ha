@@ -1,3 +1,4 @@
+import { canaryHost } from "../appsec/policy.js";
 import {
 	builtinPolicies,
 	effectiveHost,
@@ -11,7 +12,14 @@ import {
 import db, { transactionScope } from "../db.js";
 import errs from "../lib/error.js";
 import { appsecEnabled, haEnabled } from "../lib/ha.js";
-import { deployment, eventSummary, nodeStatus, recentEvents } from "../lib/ha-appsec.js";
+import {
+	applicationStatistics,
+	deployment,
+	eventSummary,
+	nodeStatus,
+	recentEvents,
+	trafficData,
+} from "../lib/ha-appsec.js";
 import { modelStatus, selectModel, storeModel } from "../lib/ha-model.js";
 import { currentSecurity, protectionSummary } from "../lib/ha-runtime.js";
 import AuditLog from "../models/audit-log.js";
@@ -184,6 +192,33 @@ const internalSecurity = {
 					configuration: hostConfiguration({ waf }),
 				};
 			}),
+		};
+	},
+
+	statistics: async (access, window) => {
+		await allow(access, "settings:get");
+		const security = currentSecurity();
+		const rows = await db()("proxy_host")
+			.where({ is_deleted: 0 })
+			.orderBy("id")
+			.select("id", "domain_names", "enabled");
+		const hosts = rows.map((row) => {
+			const { waf, effective } = effectiveHost(security, row.id);
+			return {
+				id: row.id,
+				domain_names: domains(row.domain_names),
+				protected: appsecEnabled && waf.enabled && Boolean(row.enabled),
+				mode: effective.mode,
+			};
+		});
+		const data = await trafficData(db(), window);
+		return {
+			appsec: appsecEnabled,
+			window,
+			replicas: data.replicas,
+			learning_configured: Boolean(process.env.NPM_APPSEC_TUNING_DB),
+			learning_run: data.run,
+			...applicationStatistics(data, hosts, { canary: canaryHost }),
 		};
 	},
 

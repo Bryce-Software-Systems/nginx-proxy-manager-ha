@@ -1,0 +1,603 @@
+{
+	"operationId": "getSecurityStatistics",
+	"summary": "Traffic statistics and open-appsec learning state (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "query",
+			"name": "window",
+			"required": false,
+			"schema": {
+				"type": "string",
+				"enum": [
+					"24h",
+					"7d",
+					"30d"
+				]
+			}
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"appsec",
+							"window",
+							"replicas",
+							"learning_run",
+							"totals",
+							"apps",
+							"learning_configured"
+						],
+						"properties": {
+							"appsec": {
+								"type": "boolean"
+							},
+							"window": {
+								"type": "string",
+								"enum": [
+									"24h",
+									"7d",
+									"30d"
+								]
+							},
+							"replicas": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"name",
+										"hours",
+										"since"
+									],
+									"properties": {
+										"name": {
+											"type": "string"
+										},
+										"hours": {
+											"type": "integer",
+											"minimum": 0
+										},
+										"since": {
+											"type": "string"
+										}
+									}
+								}
+							},
+							"learning_run": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"completed_at",
+									"error"
+								],
+								"properties": {
+									"completed_at": {
+										"type": [
+											"string",
+											"null"
+										]
+									},
+									"error": {
+										"type": "string"
+									}
+								}
+							},
+							"totals": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"requests",
+									"threats",
+									"threat_percent",
+									"blocked",
+									"responses",
+									"confidence",
+									"failures_blocked",
+									"failures_allowed"
+								],
+								"properties": {
+									"requests": {
+										"type": [
+											"integer",
+											"null"
+										],
+										"minimum": 0
+									},
+									"threats": {
+										"anyOf": [
+											{
+												"type": "object",
+												"additionalProperties": false,
+												"required": [
+													"info",
+													"low",
+													"medium",
+													"high"
+												],
+												"properties": {
+													"info": {
+														"type": "integer",
+														"minimum": 0
+													},
+													"low": {
+														"type": "integer",
+														"minimum": 0
+													},
+													"medium": {
+														"type": "integer",
+														"minimum": 0
+													},
+													"high": {
+														"type": "integer",
+														"minimum": 0
+													}
+												}
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"threat_percent": {
+										"type": [
+											"number",
+											"null"
+										],
+										"minimum": 0
+									},
+									"blocked": {
+										"type": [
+											"integer",
+											"null"
+										],
+										"minimum": 0
+									},
+									"responses": {
+										"anyOf": [
+											{
+												"type": "object",
+												"additionalProperties": false,
+												"required": [
+													"ok",
+													"client_error",
+													"server_error"
+												],
+												"properties": {
+													"ok": {
+														"type": "integer",
+														"minimum": 0
+													},
+													"client_error": {
+														"type": "integer",
+														"minimum": 0
+													},
+													"server_error": {
+														"type": "integer",
+														"minimum": 0
+													}
+												}
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"confidence": {
+										"anyOf": [
+											{
+												"type": "object",
+												"additionalProperties": false,
+												"required": [
+													"low",
+													"medium",
+													"high"
+												],
+												"properties": {
+													"low": {
+														"type": "integer",
+														"minimum": 0
+													},
+													"medium": {
+														"type": "integer",
+														"minimum": 0
+													},
+													"high": {
+														"type": "integer",
+														"minimum": 0
+													}
+												}
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"failures_blocked": {
+										"type": [
+											"integer",
+											"null"
+										],
+										"minimum": 0
+									},
+									"failures_allowed": {
+										"type": [
+											"integer",
+											"null"
+										],
+										"minimum": 0
+									}
+								}
+							},
+							"apps": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"host_id",
+										"domain",
+										"protected",
+										"mode",
+										"requests",
+										"threats",
+										"threat_percent",
+										"blocked",
+										"responses",
+										"confidence",
+										"failures_blocked",
+										"failures_allowed",
+										"learning",
+										"switch_to_prevent"
+									],
+									"properties": {
+										"host_id": {
+											"type": "integer",
+											"minimum": 0
+										},
+										"domain": {
+											"type": "string"
+										},
+										"protected": {
+											"type": "boolean"
+										},
+										"mode": {
+											"type": "string"
+										},
+										"requests": {
+											"type": [
+												"integer",
+												"null"
+											],
+											"minimum": 0
+										},
+										"threats": {
+											"anyOf": [
+												{
+													"type": "object",
+													"additionalProperties": false,
+													"required": [
+														"info",
+														"low",
+														"medium",
+														"high"
+													],
+													"properties": {
+														"info": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"low": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"medium": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"high": {
+															"type": "integer",
+															"minimum": 0
+														}
+													}
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"threat_percent": {
+											"type": [
+												"number",
+												"null"
+											],
+											"minimum": 0
+										},
+										"blocked": {
+											"type": [
+												"integer",
+												"null"
+											],
+											"minimum": 0
+										},
+										"responses": {
+											"anyOf": [
+												{
+													"type": "object",
+													"additionalProperties": false,
+													"required": [
+														"ok",
+														"client_error",
+														"server_error"
+													],
+													"properties": {
+														"ok": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"client_error": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"server_error": {
+															"type": "integer",
+															"minimum": 0
+														}
+													}
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"confidence": {
+											"anyOf": [
+												{
+													"type": "object",
+													"additionalProperties": false,
+													"required": [
+														"low",
+														"medium",
+														"high"
+													],
+													"properties": {
+														"low": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"medium": {
+															"type": "integer",
+															"minimum": 0
+														},
+														"high": {
+															"type": "integer",
+															"minimum": 0
+														}
+													}
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"failures_blocked": {
+											"type": [
+												"integer",
+												"null"
+											],
+											"minimum": 0
+										},
+										"failures_allowed": {
+											"type": [
+												"integer",
+												"null"
+											],
+											"minimum": 0
+										},
+										"learning": {
+											"anyOf": [
+												{
+													"type": "object",
+													"additionalProperties": false,
+													"required": [
+														"statistics",
+														"suggestions",
+														"computed_at",
+														"stale"
+													],
+													"properties": {
+														"statistics": {
+															"type": "object",
+															"additionalProperties": false,
+															"required": [
+																"status",
+																"learning_level",
+																"next_level",
+																"recommendation",
+																"recommendation_detail",
+																"elapsed",
+																"total_requests",
+																"critical_requests",
+																"high_requests",
+																"legitimate_requests",
+																"malicious_requests",
+																"unique_sources",
+																"unique_urls"
+															],
+															"properties": {
+																"status": {
+																	"type": [
+																		"string",
+																		"null"
+																	]
+																},
+																"learning_level": {
+																	"type": [
+																		"string",
+																		"null"
+																	]
+																},
+																"next_level": {
+																	"type": [
+																		"string",
+																		"null"
+																	]
+																},
+																"recommendation": {
+																	"type": [
+																		"string",
+																		"null"
+																	]
+																},
+																"recommendation_detail": {
+																	"type": [
+																		"string",
+																		"null"
+																	]
+																},
+																"elapsed": {
+																	"type": [
+																		"string",
+																		"null"
+																	]
+																},
+																"total_requests": {
+																	"type": [
+																		"integer",
+																		"null"
+																	],
+																	"minimum": 0
+																},
+																"critical_requests": {
+																	"type": [
+																		"integer",
+																		"null"
+																	],
+																	"minimum": 0
+																},
+																"high_requests": {
+																	"type": [
+																		"integer",
+																		"null"
+																	],
+																	"minimum": 0
+																},
+																"legitimate_requests": {
+																	"type": [
+																		"integer",
+																		"null"
+																	],
+																	"minimum": 0
+																},
+																"malicious_requests": {
+																	"type": [
+																		"integer",
+																		"null"
+																	],
+																	"minimum": 0
+																},
+																"unique_sources": {
+																	"type": [
+																		"integer",
+																		"null"
+																	],
+																	"minimum": 0
+																},
+																"unique_urls": {
+																	"type": [
+																		"integer",
+																		"null"
+																	],
+																	"minimum": 0
+																}
+															}
+														},
+														"suggestions": {
+															"type": "array",
+															"items": {
+																"type": "object",
+																"additionalProperties": false,
+																"required": [
+																	"type",
+																	"title",
+																	"severity",
+																	"attack_types",
+																	"events",
+																	"sources",
+																	"urls"
+																],
+																"properties": {
+																	"type": {
+																		"type": "string"
+																	},
+																	"title": {
+																		"type": "string"
+																	},
+																	"severity": {
+																		"type": "string"
+																	},
+																	"attack_types": {
+																		"type": "array",
+																		"items": {
+																			"type": "string"
+																		}
+																	},
+																	"events": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"sources": {
+																		"type": "integer",
+																		"minimum": 0
+																	},
+																	"urls": {
+																		"type": "integer",
+																		"minimum": 0
+																	}
+																}
+															}
+														},
+														"computed_at": {
+															"type": "string"
+														},
+														"stale": {
+															"type": "boolean"
+														}
+													}
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"switch_to_prevent": {
+											"type": "boolean"
+										}
+									}
+								}
+							},
+							"learning_configured": {
+								"type": "boolean"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -5,9 +5,10 @@
 
 ARG BASE_IMAGE=nginxproxymanager/nginx-full:certbot-node
 FROM nginxproxymanager/testca AS testca
-# Official open-appsec 1.1.38 agent and learning synchronisation service, pinned by digest
+# Official open-appsec 1.1.38 agent, learning synchronisation and tuning services, pinned by digest
 FROM ghcr.io/openappsec/agent@sha256:e8f2ef2b33a6d96ad22a3289bceb44e5364d25691e82a8d881f682c3f015433a AS appsec-agent
 FROM ghcr.io/openappsec/smartsync@sha256:0ba558677417346d539b3a447552b803c232bfaae9a7f968c999376ede9afb2c AS smartsync
+FROM ghcr.io/openappsec/smartsync-tuning@sha256:d67c2fc73e6847af3b03888c67ba7f726bf52633a802be0cbdd77a4f6bcfc2cf AS smartsync-tuning
 
 # open-appsec attachment module, built from source for the bundled nginx. It is only loaded when NPM_APPSEC=true.
 FROM $BASE_IMAGE AS appsec-module
@@ -69,6 +70,9 @@ COPY --from=appsec-agent /bin/busybox /opt/openappsec/busybox
 COPY --from=appsec-agent /nano-service-installers /nano-service-installers
 COPY --from=smartsync /go/bin/app /smartsync/app
 COPY --from=smartsync /configs /smartsync/configs
+# Computes learning levels and recommendations. Run briefly by the sidecar, only when a tuning database is set.
+COPY --from=smartsync-tuning /go/bin/app /smartsync-tuning/app
+COPY --from=smartsync-tuning /configs /smartsync-tuning/configs
 COPY docker/openappsec/smartsync.yaml /smartsync/configs/bootstrapConfig.yaml
 COPY docker/openappsec/start-agent.sh /usr/local/bin/npm-appsec-start
 COPY docker/openappsec/ps.sh /usr/local/bin/ps

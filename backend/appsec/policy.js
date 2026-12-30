@@ -16,6 +16,15 @@ export function policyHosts(text) {
 		return {};
 	}
 }
+// Domains the generated policy inspects. open-appsec names each application after its domain.
+export function policyAssets(text) {
+	try {
+		const rules = load(text).policies["specific-rules"] ?? [];
+		return rules.filter((rule) => String(rule.name).startsWith("npm-host-")).map((rule) => rule.host);
+	} catch {
+		return [];
+	}
+}
 export const policyRevision = (text) => /^# npm-revision: (\d+)$/m.exec(text)?.[1] ?? "0";
 
 const modes = ["prevent", "detect", "prevent-learn", "detect-learn", "inactive", "as-top-level", "inherited"];
