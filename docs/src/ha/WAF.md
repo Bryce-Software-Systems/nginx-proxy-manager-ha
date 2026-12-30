@@ -161,7 +161,7 @@ requests while the module has no configuration or cannot register with the agent
 host decides (`cp-nano-fail-open` in its server block). The agent's fail-open setting is off, and registrations are
 accepted only after a policy has loaded.
 
-Failures are written to the host's error log (`npm-inspection-failure reason=… action=…`) and shown on the Security
+Failures are written to the host's error log (`npm-inspection-failure reason=… action=… phase=… elapsed_ms=… timeout_ms=…`) and shown on the Security
 page as **Inspection failures**, separately from blocked and detected attacks. One refusal cannot be told apart: a
 decision to drop that the agent itself returns is indistinguishable from a detected attack to the module, and then
 appears only as a 403 with no security event.
@@ -170,7 +170,10 @@ appears only as a 403 with no security event.
 
 The engine's defaults are 3 seconds of inspection per request and 1 minute for a request to finish arriving. With fail
 closed, that refused `docker push` and other large or slow uploads with 403, in Detect mode too. The image raises them
-to 10 minutes of inspection and 60 minutes to arrive, and the wait for one chunk from 150 ms to 1 second. Beyond those,
+to 10 minutes of inspection and 60 minutes to arrive.
+Each single step (request headers, request body chunk, response headers, response body chunk) gets 1 second instead of
+the 100 to 150 ms default, which refused ordinary `GET` requests whenever the agent was briefly busy or throttled. A
+worker waits that long, so a stalled agent delays requests by up to a second before the failure behaviour applies. Beyond those,
 the failure behaviour applies and the request is listed as an inspection failure. Bodies are still inspected in full,
 which costs time: in testing on one shared VM, 80 MB took about 5 seconds and 300 MB about 200 seconds, so measure
 hosts that move very large files. Fail open avoids refusals there.

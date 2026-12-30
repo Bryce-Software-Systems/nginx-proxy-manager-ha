@@ -63,14 +63,22 @@ grep -q '"Fail Open Mode state"' "$conf" || { log "Unable to set fail-closed mod
 # The agent gives up on a request after 3 seconds of inspection, and forgets one that is still arriving after a minute.
 # Fail-closed then refuses uploads that are only large or slow, in detect mode too: docker push, backups, media. The
 # limits are raised, but stay bounded so that a stuck or hostile request cannot hold resources indefinitely: 10 minutes
-# of inspection, an hour to arrive, and 1 second (a worker waits that long) for a single chunk.
+# of inspection, an hour to arrive, and 1 second (a worker waits that long) for a single step.
+# The defaults allow each step 100 to 150 ms (request headers, response headers, a chunk of the response), so an agent
+# that was briefly busy or throttled turned an ordinary GET into a 403. Waiting for the agent to acknowledge a step is
+# 50 ms times the number of retries, which has to cover the same second.
 cat >/etc/cp/conf/settings.json <<'JSON'
 {"agentSettings": [
 	{"id": "npm-1", "key": "agent.reqProccessingTimeout.nginxModule", "value": "600000"},
 	{"id": "npm-2", "key": "agent.resProccessingTimeout.nginxModule", "value": "60000"},
 	{"id": "npm-3", "key": "agent.transactionEntryTimeoutMinutes.nginxModule", "value": "60"},
 	{"id": "npm-4", "key": "agent.reqBodyThreadTimeout.nginxModule", "value": "1000"},
-	{"id": "npm-5", "key": "agent.waitThreadTimeout.nginxModule", "value": "1000"}
+	{"id": "npm-5", "key": "agent.waitThreadTimeout.nginxModule", "value": "1000"},
+	{"id": "npm-6", "key": "agent.reqHeaderThreadTimeout.nginxModule", "value": "1000"},
+	{"id": "npm-7", "key": "agent.resHeaderThreadTimeout.nginxModule", "value": "1000"},
+	{"id": "npm-8", "key": "agent.resBodyThreadTimeout.nginxModule", "value": "1000"},
+	{"id": "npm-9", "key": "agent.minRetriesForVerdict.nginxModule", "value": "20"},
+	{"id": "npm-10", "key": "agent.maxRetriesForVerdict.nginxModule", "value": "20"}
 ]}
 JSON
 
