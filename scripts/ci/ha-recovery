@@ -32,7 +32,7 @@ for j in {1..60}; do
 done
 sql() { docker exec "$net-$1" psql -v ON_ERROR_STOP=1 -U postgres -d npm -Atc "$2"; }
 sql primary "create role migrator login password '$owner'; alter database npm owner to migrator; create role runtime login password '$runtime'"
-docker run --rm "${common[@]}" -e DB_POSTGRES_USER=migrator -e DB_POSTGRES_PASSWORD="$owner" -e INITIAL_ADMIN_EMAIL=admin@example.invalid -e INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 24)" node:24-bookworm-slim node scripts/ha-migrate.js
+docker run --rm "${common[@]}" -e DB_POSTGRES_USER=migrator -e NPM_DB_RUNTIME_USER=runtime -e DB_POSTGRES_PASSWORD="$owner" -e INITIAL_ADMIN_EMAIL=admin@example.invalid -e INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 24)" node:24-bookworm-slim node scripts/ha-migrate.js
 sql primary "grant usage on schema npm_ha to runtime; grant select on all tables in schema public,npm_ha to runtime"
 ready() {
 	for i in 1 2 3; do

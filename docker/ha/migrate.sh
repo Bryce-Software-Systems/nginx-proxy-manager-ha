@@ -28,9 +28,10 @@ docker service create "${inputs[@]}" --name "npm-migrate-$(date +%s)" \
   --secret npm_admin_email --secret npm_admin_password \
   -e NPM_HA_ENABLED=true -e NPM_HA_KEY__FILE=/run/secrets/npm_state_key \
   -e DB_POSTGRES_HOST="$NPM_DB_HOST" -e DB_POSTGRES_PORT="${NPM_MIGRATION_PORT:-6432}" \
-  -e DB_POSTGRES_NAME=npm -e DB_POSTGRES_USER=npm_migrator \
+  -e DB_POSTGRES_NAME="${NPM_DB_NAME:-npm}" -e DB_POSTGRES_USER=npm_migrator \
   -e DB_POSTGRES_PASSWORD__FILE=/run/secrets/npm_migrator_password \
   -e DB_POSTGRES_SSL="$ssl" \
+  -e NPM_DB_RUNTIME_USER="${NPM_DB_RUNTIME_USER:-npm_runtime}" \
   -e INITIAL_ADMIN_EMAIL__FILE=/run/secrets/npm_admin_email \
   -e INITIAL_ADMIN_PASSWORD__FILE=/run/secrets/npm_admin_password \
   "${NPM_IMAGE:-npm-ha:dev}" scripts/ha-migrate.js

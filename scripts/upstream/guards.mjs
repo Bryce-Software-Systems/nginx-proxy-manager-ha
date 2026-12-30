@@ -131,14 +131,14 @@ for (const found of new Set(
 	);
 
 // The restricted runtime role needs a grant for every table upstream creates
-const grants = read("docker/ha/runtime.sql");
+const grants = read("backend/ha-grants.sql");
 for (const file of readdirSync("backend/migrations")) {
 	for (const [, table] of read(`backend/migrations/${file}`).matchAll(
 		/createTable\(\s*["'](\w+)["']/g,
 	))
 		check(
 			new RegExp(`\\b${table}\\b`).test(grants),
-			`${file}: table ${table} has no grant in docker/ha/runtime.sql`,
+			`${file}: table ${table} has no grant in backend/ha-grants.sql`,
 		);
 }
 

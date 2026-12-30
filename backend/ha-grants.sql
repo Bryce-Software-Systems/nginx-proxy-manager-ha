@@ -1,3 +1,5 @@
+-- What the restricted runtime role may do. Applied by the migration job (lib/ha-schema.js), which puts the role's name
+-- in place of npm_runtime. Every new table needs a line here.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public,npm_ha TO npm_runtime;
 GRANT SELECT ON public.migrations,npm_ha.cluster,npm_ha.history,npm_ha.state TO npm_runtime;

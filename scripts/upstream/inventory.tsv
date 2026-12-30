@@ -45,3 +45,5 @@ frontend/src/locale/src/en.json	Security interface strings
 frontend/src/locale/src/et.json	Security interface strings, required by the locale test
 frontend/src/locale/src/pt-br.json	Security interface strings, required by the locale test
 frontend/src/locale/src/vi.json	Security interface strings, required by the locale test
+frontend/src/api/backend/base.ts	Raw file upload for the security model
+frontend/src/components/Table/Formatter/EventFormatter.tsx	Audit log entries for ML model changes
