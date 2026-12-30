@@ -1,0 +1,68 @@
+{
+	"operationId": "applySecurityPolicy",
+	"summary": "Make proxy hosts inherit the global security policy (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"hosts"
+					],
+					"properties": {
+						"hosts": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 10000,
+							"uniqueItems": true,
+							"items": {
+								"type": "integer",
+								"minimum": 1
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"updated"
+						],
+						"properties": {
+							"updated": {
+								"type": "array",
+								"minItems": 1,
+								"maxItems": 10000,
+								"uniqueItems": true,
+								"items": {
+									"type": "integer",
+									"minimum": 1
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -758,6 +758,18 @@
 	"security.agents": {
 		"defaultMessage": "Agentes de inspeção saudáveis"
 	},
+	"security.apply": {
+		"defaultMessage": "Aplicar a política global aos hosts existentes"
+	},
+	"security.apply.button": {
+		"defaultMessage": "Aplicar aos selecionados ({total})"
+	},
+	"security.apply.confirm": {
+		"defaultMessage": "Os hosts selecionados herdarão a política global ({name}), inclusive alterações futuras. Políticas e modos personalizados são substituídos, e a proteção é ativada onde estiver desativada. Exceções e outras configurações de segurança são mantidas."
+	},
+	"security.apply.none": {
+		"defaultMessage": "Todos os hosts de proxy já herdam a política global."
+	},
 	"security.audit": {
 		"defaultMessage": "As alterações de configuração ficam registradas no log de auditoria"
 	},
@@ -794,6 +806,21 @@
 	"security.confidence.medium": {
 		"defaultMessage": "Média (mais rigorosa)"
 	},
+	"security.configuration": {
+		"defaultMessage": "Configuração"
+	},
+	"security.configuration.custom": {
+		"defaultMessage": "Personalizada"
+	},
+	"security.configuration.disabled": {
+		"defaultMessage": "Desativada"
+	},
+	"security.configuration.follows": {
+		"defaultMessage": "Segue a política global ({name}) e muda junto com ela."
+	},
+	"security.configuration.inherit": {
+		"defaultMessage": "Herdar a política global"
+	},
 	"security.connection-limit": {
 		"defaultMessage": "Conexões por cliente"
 	},
@@ -804,7 +831,7 @@
 		"defaultMessage": "Políticas personalizadas"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Política padrão"
+		"defaultMessage": "Política global"
 	},
 	"security.defaults": {
 		"defaultMessage": "Padrões e políticas"
@@ -999,7 +1026,7 @@
 		"defaultMessage": "Padrão ({name})"
 	},
 	"security.protect-new": {
-		"defaultMessage": "Proteger novos hosts de proxy automaticamente"
+		"defaultMessage": "Novos hosts de proxy herdam a política global"
 	},
 	"security.protected": {
 		"defaultMessage": "Hosts protegidos"

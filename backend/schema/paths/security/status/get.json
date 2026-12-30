@@ -137,9 +137,14 @@
 										"policy",
 										"fail_open",
 										"exceptions",
+										"configuration",
 										"deployment"
 									],
 									"properties": {
+										"configuration": {
+											"type": "string",
+											"enum": ["inherit", "custom", "disabled"]
+										},
 										"id": {
 											"type": "integer",
 											"minimum": 0

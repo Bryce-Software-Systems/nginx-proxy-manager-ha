@@ -5,6 +5,7 @@ import { Field, Form } from "formik";
 import { type ReactNode, useState } from "react";
 import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
+import { updateHostSecurity } from "src/api/backend";
 import {
 	AccessField,
 	Button,
@@ -16,9 +17,7 @@ import {
 	SSLCertificateField,
 	SSLOptionsFields,
 } from "src/components";
-import { FormModal } from "src/components/Form";
-import { updateHostSecurity } from "src/api/backend";
-import { SecurityFields } from "src/components/Form";
+import { FormModal, SecurityFields } from "src/components/Form";
 import { defaultHostSecurity, useHostSecurity, useProxyHost, useSecurity, useSetProxyHost, useUser } from "src/hooks";
 import { intl, T } from "src/locale";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
@@ -45,7 +44,10 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 	const security = useSecurity();
 	const hostSecurity = useHostSecurity(id, !!security.data);
 	const securityLoading = security.isLoading || (!!security.data && hostSecurity.isLoading);
-	const initialSecurity = securityToForm(hostSecurity.data?.settings ?? defaultHostSecurity());
+	// A new host shows what the server is going to give it
+	const newSecurity = defaultHostSecurity();
+	newSecurity.waf.enabled = !!security.data?.defaults.protectNewHosts;
+	const initialSecurity = securityToForm(hostSecurity.data?.settings ?? newSecurity);
 
 	// Saved separately from the host, and only when changed so that the global defaults apply to new hosts
 	const saveSecurity = async (hostId: number, values: any) => {

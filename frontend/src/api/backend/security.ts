@@ -64,6 +64,7 @@ export interface SecurityStatus {
 		policy: string;
 		failOpen: boolean;
 		exceptions: number;
+		configuration: "inherit" | "custom" | "disabled";
 		deployment: { replicas: number; active: number; pending: string[] };
 	}[];
 }
@@ -149,4 +150,8 @@ export async function uploadSecurityModel(file: File): Promise<SecurityModelArch
 
 export async function activateSecurityModel(id: number | null): Promise<SecurityModelStatus> {
 	return await api.post({ url: "/security/model/activate", data: { id } });
+}
+
+export async function applySecurityPolicy(hosts: number[]): Promise<{ updated: number[] }> {
+	return await api.post({ url: "/security/apply", data: { hosts } });
 }

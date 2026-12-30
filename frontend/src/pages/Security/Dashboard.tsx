@@ -5,6 +5,7 @@ import { Loading } from "src/components";
 import { useSecurity, useSecurityEvents, useSecurityStatus } from "src/hooks";
 import { intl, T } from "src/locale";
 import { showProxyHostModal } from "src/modals";
+import ApplyPolicy from "./ApplyPolicy";
 import Model from "./Model";
 import Settings from "./Settings";
 
@@ -155,11 +156,21 @@ export default function Dashboard() {
 			</Section>
 
 			<Section title="security.hosts">
+				{security.data.appsec ? (
+					<ApplyPolicy
+						hosts={hosts}
+						policy={
+							{ ...security.data.builtin, ...security.data.policies }[security.data.defaults.policy]
+								?.name ?? ""
+						}
+					/>
+				) : null}
 				<Table
 					columns={[
 						"security.host",
 						"security.waf",
 						"security.deployment-state",
+						"security.configuration",
 						"security.policy",
 						"security.mode",
 						"security.exceptions",
@@ -189,6 +200,7 @@ export default function Dashboard() {
 							) : (
 								""
 							),
+							<T key="configuration" id={`security.configuration.${host.configuration}`} />,
 							host.protected ? host.policy : "",
 							host.protected ? (
 								<span key="mode">

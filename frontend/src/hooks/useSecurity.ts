@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	activateSecurityModel,
+	applySecurityPolicy,
 	getHostSecurity,
 	getSecurity,
 	getSecurityEvents,
@@ -68,6 +69,18 @@ const useSetSecurity = () => {
 	});
 };
 
+const useApplySecurityPolicy = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: applySecurityPolicy,
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ["security-status"] });
+			queryClient.invalidateQueries({ queryKey: ["host-security"] });
+			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+		},
+	});
+};
+
 const useSecurityModel = () =>
 	useQuery<SecurityModelStatus, Error>({
 		queryKey: ["security-model"],
@@ -91,6 +104,7 @@ const useActivateSecurityModel = () => useModelChange(activateSecurityModel);
 
 export {
 	useActivateSecurityModel,
+	useApplySecurityPolicy,
 	useHostSecurity,
 	useSecurity,
 	useSecurityEvents,

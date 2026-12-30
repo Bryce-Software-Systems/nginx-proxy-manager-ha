@@ -6,15 +6,32 @@ container, privileged mode, host IPC, added capability or persistent volume is n
 
 ## Using it
 
-- **Proxy host → Security tab:** enable the firewall, choose a policy and mode (prevent or detect), add exceptions (URL
+- **Proxy host → Security tab:** inherit the global policy, choose a custom policy and mode (prevent or detect), or
+  disable the firewall. Add exceptions (URL
   path, parameter name, client address), choose what happens when inspection is unavailable, and optionally set rate,
   connection and request size limits, IP allow and deny lists, response headers, backend TLS verification and client
   certificates. No restart or file editing.
 - **Security page:** protected hosts, instance and agent health, revisions, events, custom policies, global defaults
-  (including protecting new hosts automatically), event retention the base open-appsec policy and the
+  (the global policy and whether new hosts inherit it), event retention the base open-appsec policy and the
   [machine learning model](#machine-learning-model).
 
 Both need an administrator. Changes are recorded in the audit log.
+
+## Global policy
+
+The global policy is chosen under the defaults on the Security page. A host is in one of three states:
+
+| Configuration | Behaviour |
+| --- | --- |
+| Inherit | Uses the global policy. Choosing another one, or editing it, applies on every instance |
+| Custom | Has its own policy or mode. Changing the global choice does not change its policy |
+| Disabled | Not inspected |
+
+New hosts inherit by default. Upgrading from a release without this switches that on once for an existing installation,
+even if protecting new hosts was off; switch it off again on the Security page if you do not want it. Existing hosts do
+not change until you choose them under **Apply global policy to existing hosts**, which lists them first. That replaces
+custom policies and modes and turns protection on. Exceptions, the failure behaviour, rate limits and all other host
+settings are kept. No database migration is needed.
 
 ## Where state lives
 
