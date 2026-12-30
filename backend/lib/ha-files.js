@@ -8,6 +8,7 @@ import { appsecEnabled } from "./ha.js";
 import { convertSqlite } from "./ha-convert.js";
 import { open, protect, protectedFields, seal, unlock } from "./ha-crypto.js";
 import { bypassesInspection, instanceConf } from "./ha-nginx.js";
+import { applyProxyProtocol, proxyProtocolSettings } from "./ha-proxy-protocol.js";
 import { applySecurity } from "./ha-security.js";
 import { runValidator } from "./ha-validator.js";
 
@@ -202,6 +203,11 @@ export async function validate(dir, security = defaultSecurity(), { bypass } = {
 		fs.writeFileSync(file, text, { mode: 0o600 });
 	}
 	const summary = applySecurity(dir, security, { appsec: appsecEnabled, bypass });
+	// After the security settings, so both sets of listeners carry them
+	const extra = applyProxyProtocol(dir, proxyProtocolSettings(), {
+		fallback: "/etc/nginx/conf.d/default.conf",
+		clear: process.env.NPM_REAL_IP_HEADER ? [process.env.NPM_REAL_IP_HEADER] : [],
+	});
 	fs.rmSync(dir + "/conf.d", { force: true });
 	fs.symlinkSync("/etc/nginx/conf.d", dir + "/conf.d");
 	const conf = fs.readFileSync("/etc/nginx/nginx.conf", "utf8").replaceAll("/data/nginx/", dir + "/compiled/");
@@ -212,6 +218,7 @@ export async function validate(dir, security = defaultSecurity(), { bypass } = {
 			appsecEnabled,
 			{ header: process.env.NPM_REAL_IP_HEADER, proxies: process.env.NPM_TRUSTED_PROXIES },
 			dir + "/compiled/security.http",
+			extra,
 		),
 		{ mode: 0o600 },
 	);

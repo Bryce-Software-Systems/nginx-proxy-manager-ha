@@ -179,7 +179,8 @@ samples. Its upstream log forwarder, which copied them to the container log, is 
 ## Client addresses
 
 No forwarding header is trusted unless `NPM_TRUSTED_PROXIES` names the proxy that sends it
-([deployment](../../../docker/ha/README.md)). Rate limits, address lists, access lists, WAF exceptions and events use
+([deployment](../../../docker/ha/README.md)). Load balancers that pass TCP through can send it with
+[PROXY protocol](../../../docker/ha/README.md#proxy-protocol) on separate listeners instead. Rate limits, address lists, access lists, WAF exceptions and events use
 that address.
 
 ## Limitations
