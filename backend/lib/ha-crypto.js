@@ -36,6 +36,25 @@ export function open(purpose, envelope) {
 	return JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString());
 }
 
+// Binary values that are too large to carry as base64 JSON: iv, tag, then ciphertext
+export function sealBytes(purpose, value) {
+	const aad = context(purpose);
+	const iv = randomBytes(12);
+	const cipher = createCipheriv("aes-256-gcm", key, iv);
+	cipher.setAAD(aad);
+	const data = Buffer.concat([cipher.update(value), cipher.final()]);
+	return Buffer.concat([iv, cipher.getAuthTag(), data]);
+}
+
+export function openBytes(purpose, data) {
+	const aad = context(purpose);
+	if (!Buffer.isBuffer(data) || data.length < 28) throw new Error("Truncated HA data");
+	const decipher = createDecipheriv("aes-256-gcm", key, data.subarray(0, 12));
+	decipher.setAAD(aad);
+	decipher.setAuthTag(data.subarray(12, 28));
+	return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]);
+}
+
 // Keep public search columns and bcrypt password hashes in their original formats.
 export const protectedFields = {
 	certificate: ["meta"],

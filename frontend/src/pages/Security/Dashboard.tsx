@@ -5,6 +5,7 @@ import { Loading } from "src/components";
 import { useSecurity, useSecurityEvents, useSecurityStatus } from "src/hooks";
 import { intl, T } from "src/locale";
 import { showProxyHostModal } from "src/modals";
+import Model from "./Model";
 import Settings from "./Settings";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -128,6 +129,8 @@ export default function Dashboard() {
 				<Stat label="security.blocked" value={count("Prevent")} color="red" />
 				<Stat label="security.detected" value={count("Detect")} color="yellow" />
 			</div>
+
+			<Model />
 
 			<Section title="security.instances">
 				<Table

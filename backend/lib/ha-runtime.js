@@ -15,7 +15,7 @@ import { createProbes } from "./ha-health.js";
 import { bypassesInspection } from "./ha-nginx.js";
 import { checkWriter, verifySchema } from "./ha-schema.js";
 import { policyFor } from "./ha-security.js";
-import { createReporter } from "./ha-status.js";
+import { agentState, createReporter } from "./ha-status.js";
 import { configureMutation, mutationWatchdog, setMutationPhase } from "./ha-transaction.js";
 
 let identity;
@@ -174,7 +174,10 @@ async function watchInspection() {
 	const healthy = (await probes.waf()).code === 200;
 	inspecting = healthy;
 	unhealthy = healthy ? 0 : unhealthy + 1;
-	const wanted = summary.fail_open.length > 0 && (bypassed ? !healthy : unhealthy >= 2);
+	// The sidecar restarts inspection to change the ML model. Requests are refused for those seconds; no host loses
+	// inspection over it, however it is set to fail.
+	const switching = !bypassed && agentState()?.switching;
+	const wanted = !switching && summary.fail_open.length > 0 && (bypassed ? !healthy : unhealthy >= 2);
 	if (wanted === bypassed) return;
 	bypassed = wanted;
 	try {
@@ -352,6 +355,8 @@ export async function management(req, res, next) {
 		res.setHeader("X-NPM-Revision", revision.toString());
 		if (["GET", "HEAD", "OPTIONS"].includes(req.method) || (req.method === "POST" && req.path === "/tokens"))
 			return next();
+		// ML models are kept apart from the configuration: uploading one must not hold up configuration changes
+		if (req.path === "/security/model" || req.path.startsWith("/security/model/")) return next();
 
 		if (appsecEnabled && bypassesInspection(JSON.stringify(req.body ?? {})))
 			return res.status(400).json({

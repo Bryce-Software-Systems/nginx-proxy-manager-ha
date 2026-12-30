@@ -605,6 +605,9 @@
 	"object.empty": {
 		"defaultMessage": "Chưa có {objects} nào"
 	},
+	"object.event.activated": {
+		"defaultMessage": "Đã kích hoạt {object}"
+	},
 	"object.event.created": {
 		"defaultMessage": "Đã tạo {object}"
 	},
@@ -620,8 +623,17 @@
 	"object.event.renewed": {
 		"defaultMessage": "Đã gia hạn {object}"
 	},
+	"object.event.reverted": {
+		"defaultMessage": "Đã hoàn nguyên {object}"
+	},
+	"object.event.rolled-back": {
+		"defaultMessage": "Đã hoàn tác {object}"
+	},
 	"object.event.updated": {
 		"defaultMessage": "Đã cập nhật {object}"
+	},
+	"object.event.uploaded": {
+		"defaultMessage": "Đã tải lên {object}"
 	},
 	"offline": {
 		"defaultMessage": "Ngoại tuyến"
@@ -730,6 +742,9 @@
 	},
 	"security": {
 		"defaultMessage": "Bảo mật"
+	},
+	"security-model": {
+		"defaultMessage": "Mô hình ML"
 	},
 	"security.action": {
 		"defaultMessage": "Hành động"
@@ -880,6 +895,84 @@
 	},
 	"security.mode.prevent": {
 		"defaultMessage": "Ngăn chặn"
+	},
+	"security.model": {
+		"defaultMessage": "Mô hình học máy"
+	},
+	"security.model.activate": {
+		"defaultMessage": "Kích hoạt"
+	},
+	"security.model.activate-confirm": {
+		"defaultMessage": "Các máy chủ chuyển đổi lần lượt. Mỗi máy từ chối yêu cầu trong vài giây khi bộ kiểm tra khởi động lại. Nếu mô hình không tải được, mô hình trước đó sẽ được khôi phục."
+	},
+	"security.model.active": {
+		"defaultMessage": "Mô hình đang dùng"
+	},
+	"security.model.advanced": {
+		"defaultMessage": "Nâng cao"
+	},
+	"security.model.basic": {
+		"defaultMessage": "Cơ bản"
+	},
+	"security.model.checksum": {
+		"defaultMessage": "Mã kiểm SHA-256"
+	},
+	"security.model.download": {
+		"defaultMessage": "Tải mô hình nâng cao từ cổng OpenAppSec"
+	},
+	"security.model.hint": {
+		"defaultMessage": "Tải lên open-appsec-advanced-model.tgz, tối đa {size}. Tải lên chưa kích hoạt mô hình. Nhà cung cấp không công bố chữ ký, vì vậy chỉ tải lên tệp do chính bạn tải từ cổng chính thức."
+	},
+	"security.model.revert": {
+		"defaultMessage": "Quay về bản cơ bản"
+	},
+	"security.model.revert-confirm": {
+		"defaultMessage": "Mô hình cơ bản phát hiện được ít hơn mô hình nâng cao. Các máy chủ chuyển đổi lần lượt và từ chối yêu cầu trong vài giây khi bộ kiểm tra khởi động lại."
+	},
+	"security.model.rolled-back": {
+		"defaultMessage": "Việc đổi mô hình đã bị hoàn tác. {reason}"
+	},
+	"security.model.rolling": {
+		"defaultMessage": "Đang đổi mô hình. Các máy chủ chuyển đổi lần lượt."
+	},
+	"security.model.selected": {
+		"defaultMessage": "Đã chọn"
+	},
+	"security.model.size": {
+		"defaultMessage": "Kích thước tệp"
+	},
+	"security.model.state.activating": {
+		"defaultMessage": "Đang kích hoạt"
+	},
+	"security.model.state.active": {
+		"defaultMessage": "Đang hoạt động"
+	},
+	"security.model.state.failed": {
+		"defaultMessage": "Thất bại"
+	},
+	"security.model.state.preparing": {
+		"defaultMessage": "Đang chuẩn bị"
+	},
+	"security.model.state.starting": {
+		"defaultMessage": "Đang khởi động"
+	},
+	"security.model.state.unreachable": {
+		"defaultMessage": "Không phản hồi"
+	},
+	"security.model.state.waiting": {
+		"defaultMessage": "Đang chờ"
+	},
+	"security.model.too-large": {
+		"defaultMessage": "Tệp lớn hơn {size}"
+	},
+	"security.model.upload": {
+		"defaultMessage": "Tải mô hình lên"
+	},
+	"security.model.uploaded": {
+		"defaultMessage": "Đã tải lên"
+	},
+	"security.model.version": {
+		"defaultMessage": "Phiên bản mô hình"
 	},
 	"security.none": {
 		"defaultMessage": "Chưa có gì để hiển thị"

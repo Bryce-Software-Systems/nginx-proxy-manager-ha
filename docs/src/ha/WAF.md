@@ -11,7 +11,8 @@ container, privileged mode, host IPC, added capability or persistent volume is n
   connection and request size limits, IP allow and deny lists, response headers, backend TLS verification and client
   certificates. No restart or file editing.
 - **Security page:** protected hosts, instance and agent health, revisions, events, custom policies, global defaults
-  (including protecting new hosts automatically), event retention and the base open-appsec policy.
+  (including protecting new hosts automatically), event retention the base open-appsec policy and the
+  [machine learning model](#machine-learning-model).
 
 Both need an administrator. Changes are recorded in the audit log.
 
@@ -24,6 +25,58 @@ Both need an administrator. Changes are recorded in the audit log.
 | Security events | `npm_ha.security_event`, aggregated, pruned after the retention period |
 | Compiled policy, caches, agent installation and identity, logs | tmpfs, rebuilt at every start. The vendor cloud issues a new anonymous identity each time |
 | Threat intelligence | Basic model in the pinned agent image; updated by changing the digest |
+| Uploaded ML models, the selected one and each instance's state | `npm_ha.model*`. Model files are encrypted with the state key, separately from the configuration snapshot |
+
+## Machine learning model
+
+The image ships the basic model. An administrator can add open-appsec's advanced model on the Security page: download
+`open-appsec-advanced-model.tgz` from [the vendor portal](https://my.openappsec.io/) with your own account (the model
+has its own licence, which you accept there), upload it once, then activate it. NPM neither bundles nor downloads it and
+needs no vendor account.
+
+**Uploading** stores the file in PostgreSQL and changes nothing else. A newer upload replaces one that was never
+activated. **Activating** switches one instance at a time, and only while the other running instances inspect correctly.
+Each one:
+
+1. downloads the model into memory-backed storage and checks it against the checksums recorded at upload;
+2. refuses it if the container has too little free memory;
+3. restarts only the open-appsec inspection processes. Nginx and the container keep running;
+4. confirms that the new processes read that file, then that a test attack is blocked and a harmless request passes.
+
+That instance refuses requests while its processes restart (about 3 to 5 seconds in testing; hosts set to fail open
+are not switched to unprotected for it). If a check fails, or takes more than 30 seconds after the restart, the instance
+returns to the previous model (about 40 seconds of refused requests in testing), and the cluster is rolled back to it.
+The failure is shown on the page and in the audit log. **Revert to basic** is the same operation.
+
+A new or recreated container restores the selected model from PostgreSQL before its agent starts, and waits for the
+database to do so. Running instances keep their loaded model while the database is unreachable; management returns 503.
+A change interrupted by an outage continues afterwards.
+
+Until you first activate or revert, nothing changes: a file mounted at
+`/advanced-model/open-appsec-advanced-model.tgz`, if you use one, stays in force. Afterwards the choice made in NPM
+applies and the mount is ignored.
+
+### Checks on an upload
+
+The vendor publishes no signature or checksum for the model, so **authenticity cannot be verified**. The SHA-256 shown
+only detects changes after your upload. Only upload a file you downloaded from the portal yourself.
+
+Accepted: a gzipped tar of at most 32 MiB (128 MiB unpacked) holding regular files only: `waap.data` (required),
+`1.data`, `2.data`, `8.data`, and licence or readme documents, which are not installed. Links, directories, other names,
+duplicate entries and damaged archives are rejected, and nothing in an archive is executed. These limits and names
+were chosen without a genuine advanced model to compare with. If yours is rejected, the message names the reason.
+
+### Memory
+
+Every inspection process (one per CPU) reads the whole model and needs about 7 times the size of `waap.data` to do so.
+With 4 processes, a 40 MB model peaked near 1.5 GiB: it loaded in a 2 GiB container and was refused by the check above
+in a 1 GiB one. The basic model (under 1 MB) used about 330 MiB, peaking near 480 MiB.
+
+### What was not tested
+
+No genuine advanced model was available. Testing used the basic model's data, relabelled and padded, on three containers
+on one machine. So it is **unverified** that the vendor's archive passes the checks above, loads this way, fits in your
+memory limit or detects more. Activate it on a staging deployment first, and check the version each instance reports.
 
 ## Vendor cloud dependency
 
@@ -121,7 +174,7 @@ that address.
 - Redirection hosts, 404 hosts and streams are not inspected. The management interface is exempt.
 - Learning data is uploaded on open-appsec's own schedule. What it has not uploaded yet is lost with the container.
   Uploaded data was read back by a replacement container; its effect on later decisions was not measured.
-- The advanced ML model has its own licence, which has not been reviewed. It is not bundled.
+- The advanced ML model is not bundled. See [Machine learning model](#machine-learning-model).
 
 ## Sizing
 

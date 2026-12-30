@@ -605,6 +605,9 @@
 	"object.empty": {
 		"defaultMessage": "Não há {objects}"
 	},
+	"object.event.activated": {
+		"defaultMessage": "{object} ativado"
+	},
 	"object.event.created": {
 		"defaultMessage": "Criação de {object}"
 	},
@@ -620,8 +623,17 @@
 	"object.event.renewed": {
 		"defaultMessage": "Renovação de {object}"
 	},
+	"object.event.reverted": {
+		"defaultMessage": "{object} revertido"
+	},
+	"object.event.rolled-back": {
+		"defaultMessage": "{object} restaurado após falha"
+	},
 	"object.event.updated": {
 		"defaultMessage": "Atualização de {object}"
+	},
+	"object.event.uploaded": {
+		"defaultMessage": "{object} enviado"
 	},
 	"offline": {
 		"defaultMessage": "Offline"
@@ -730,6 +742,9 @@
 	},
 	"security": {
 		"defaultMessage": "Segurança"
+	},
+	"security-model": {
+		"defaultMessage": "Modelo de ML"
 	},
 	"security.action": {
 		"defaultMessage": "Ação"
@@ -880,6 +895,84 @@
 	},
 	"security.mode.prevent": {
 		"defaultMessage": "Prevenir"
+	},
+	"security.model": {
+		"defaultMessage": "Modelo de aprendizado de máquina"
+	},
+	"security.model.activate": {
+		"defaultMessage": "Ativar"
+	},
+	"security.model.activate-confirm": {
+		"defaultMessage": "As instâncias trocam uma de cada vez. Cada uma recusa requisições por alguns segundos enquanto a inspeção reinicia. Se o modelo não carregar, o anterior é restaurado."
+	},
+	"security.model.active": {
+		"defaultMessage": "Modelo ativo"
+	},
+	"security.model.advanced": {
+		"defaultMessage": "Avançado"
+	},
+	"security.model.basic": {
+		"defaultMessage": "Básico"
+	},
+	"security.model.checksum": {
+		"defaultMessage": "SHA-256"
+	},
+	"security.model.download": {
+		"defaultMessage": "Baixar o modelo avançado no portal OpenAppSec"
+	},
+	"security.model.hint": {
+		"defaultMessage": "Envie open-appsec-advanced-model.tgz, com até {size}. O envio não ativa o modelo. O fornecedor não publica assinatura, então envie apenas um arquivo que você mesmo baixou do portal oficial."
+	},
+	"security.model.revert": {
+		"defaultMessage": "Voltar ao básico"
+	},
+	"security.model.revert-confirm": {
+		"defaultMessage": "O modelo básico detecta menos que o avançado. As instâncias trocam uma de cada vez e recusam requisições por alguns segundos enquanto a inspeção reinicia."
+	},
+	"security.model.rolled-back": {
+		"defaultMessage": "A troca de modelo foi revertida. {reason}"
+	},
+	"security.model.rolling": {
+		"defaultMessage": "Uma troca de modelo está em andamento. As instâncias trocam uma de cada vez."
+	},
+	"security.model.selected": {
+		"defaultMessage": "Selecionado"
+	},
+	"security.model.size": {
+		"defaultMessage": "Tamanho do arquivo"
+	},
+	"security.model.state.activating": {
+		"defaultMessage": "Ativando"
+	},
+	"security.model.state.active": {
+		"defaultMessage": "Ativo"
+	},
+	"security.model.state.failed": {
+		"defaultMessage": "Falhou"
+	},
+	"security.model.state.preparing": {
+		"defaultMessage": "Preparando"
+	},
+	"security.model.state.starting": {
+		"defaultMessage": "Iniciando"
+	},
+	"security.model.state.unreachable": {
+		"defaultMessage": "Sem resposta"
+	},
+	"security.model.state.waiting": {
+		"defaultMessage": "Aguardando"
+	},
+	"security.model.too-large": {
+		"defaultMessage": "O arquivo é maior que {size}"
+	},
+	"security.model.upload": {
+		"defaultMessage": "Enviar modelo"
+	},
+	"security.model.uploaded": {
+		"defaultMessage": "Enviado em"
+	},
+	"security.model.version": {
+		"defaultMessage": "Versão do modelo"
 	},
 	"security.none": {
 		"defaultMessage": "Nada para mostrar ainda"

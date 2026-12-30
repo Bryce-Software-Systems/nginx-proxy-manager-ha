@@ -149,6 +149,10 @@ job with `docker service rm "$job"`.
 
 Run the job and then `runtime.sql` again after an upgrade that adds migrations.
 
+**Upgrading to model management (database schema 5)** needs both, with the new image, before you update the stack or
+recreate containers. Back up first. Between the migration and the update, the old instances keep serving traffic but
+their management API returns 503. An older image cannot manage a schema 5 database, so roll back by restoring the backup.
+
 ## 6. Deploy in Portainer
 
 Add the Nexus registry under **Registries** if it needs authentication. Under **Stacks > Add stack**, paste `stack.yml`,
@@ -209,7 +213,10 @@ headroom in addition to process memory.
 - **Logs** are local to each task, rotated by size and lost when the task is replaced.
 - **Backups.** Back up the `public` and `npm_ha` schemas together and keep the state key separately. Restore to a fenced
   writer with the original key, grants, CA (if used) and matching image before starting empty tasks. There is no online key
-  rotation.
+  rotation. Uploaded ML models are part of the backup.
+- **ML model.** Upload and activate it on the Security page. Read the
+  [memory needs and limits](../../docs/src/ha/WAF.md#machine-learning-model) before activating: none of it was tested
+  with a genuine advanced model or on a Swarm.
 - **Rollback.** Roll back to a compatible image digest. To return to standalone, restore the pre-conversion backup
   separately. Never disable HA against the encrypted database.
 - **Limits.** Encrypted configuration and certificate files are capped at 32 MiB in total. Editing files inside a task
@@ -273,6 +280,8 @@ Checklist:
   command with `-u` restores it
 - [ ] `dc up -d --force-recreate npm`: everything comes back from the database
 - [ ] Request a certificate from the Let's Encrypt staging CA (needs public port 80)
+- [ ] With the advanced model: upload and activate it, check that every instance shows its version and the test attack
+  still gets 403, then recreate the container and check again
 - [ ] `dc stop postgres`: traffic continues and changes are refused. `dc start postgres` recovers
 - [ ] Back up the database, restore it into an empty one and start with the same key
 - [ ] Watch memory for several days

@@ -10,7 +10,9 @@ import db, { transactionScope } from "../db.js";
 import errs from "../lib/error.js";
 import { appsecEnabled, haEnabled } from "../lib/ha.js";
 import { deployment, eventSummary, nodeStatus, recentEvents } from "../lib/ha-appsec.js";
+import { modelStatus, selectModel, storeModel } from "../lib/ha-model.js";
 import { currentSecurity, protectionSummary } from "../lib/ha-runtime.js";
+import AuditLog from "../models/audit-log.js";
 import internalAuditLog from "./audit-log.js";
 
 // Security settings live in the HA configuration snapshot, so these endpoints only exist in HA mode
@@ -49,7 +51,38 @@ const hostView = (security, id) => {
 	return { appsec: appsecEnabled, settings, effective };
 };
 
+// Model changes commit outside the configuration writer, so their audit entries go with their own transaction
+const modelChange = (access) => {
+	if (!appsecEnabled) throw new errs.ValidationError("open-appsec is disabled on this installation");
+	const user = access.token.getUserId(1);
+	const audit = (trx, action, meta) =>
+		AuditLog.query(trx).insert({
+			user_id: user,
+			action,
+			object_type: "security-model",
+			object_id: 0,
+			meta: { name: "Machine learning model", ...meta },
+		});
+	return { user, audit };
+};
+
 const internalSecurity = {
+	getModel: async (access) => {
+		await allow(access, "settings:get");
+		return { appsec: appsecEnabled, ...(await modelStatus(db())) };
+	},
+
+	uploadModel: async (access, stream) => {
+		await allow(access, "settings:update");
+		return storeModel(db(), stream, modelChange(access));
+	},
+
+	activateModel: async (access, id) => {
+		await allow(access, "settings:update");
+		await selectModel(db(), id, modelChange(access));
+		return { appsec: appsecEnabled, ...(await modelStatus(db())) };
+	},
+
 	get: async (access) => {
 		await allow(access, "settings:get");
 		return global(currentSecurity());

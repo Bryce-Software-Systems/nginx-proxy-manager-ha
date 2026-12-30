@@ -1,0 +1,193 @@
+{
+	"operationId": "activateSecurityModel",
+	"summary": "Switch every replica to an uploaded model, or with a null id to the basic one (HA only)",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"description": "Model to activate",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"id"
+					],
+					"properties": {
+						"id": {
+							"type": [
+								"integer",
+								"null"
+							],
+							"minimum": 1
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"appsec",
+							"selected",
+							"state",
+							"error",
+							"target",
+							"previous",
+							"models",
+							"replicas",
+							"limits"
+						],
+						"properties": {
+							"appsec": {
+								"type": "boolean"
+							},
+							"selected": {
+								"type": "boolean"
+							},
+							"state": {
+								"type": "string",
+								"enum": [
+									"idle",
+									"rolling",
+									"rolled_back"
+								]
+							},
+							"error": {
+								"type": "string"
+							},
+							"target": {
+								"type": [
+									"integer",
+									"null"
+								]
+							},
+							"previous": {
+								"type": [
+									"integer",
+									"null"
+								]
+							},
+							"models": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"id",
+										"sha256",
+										"size",
+										"version",
+										"uploaded_at",
+										"validated_at",
+										"error"
+									],
+									"properties": {
+										"id": {
+											"type": "integer",
+											"minimum": 1
+										},
+										"sha256": {
+											"type": "string",
+											"pattern": "^[a-f0-9]{64}$"
+										},
+										"size": {
+											"type": "integer",
+											"minimum": 0
+										},
+										"version": {
+											"type": "string"
+										},
+										"uploaded_at": {
+											"type": "string"
+										},
+										"validated_at": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							},
+							"replicas": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"name",
+										"applied",
+										"version",
+										"state",
+										"detail",
+										"healthy",
+										"seconds_since_seen"
+									],
+									"properties": {
+										"name": {
+											"type": "string"
+										},
+										"applied": {
+											"type": "string"
+										},
+										"version": {
+											"type": "string"
+										},
+										"state": {
+											"type": "string"
+										},
+										"detail": {
+											"type": "string"
+										},
+										"healthy": {
+											"type": "boolean"
+										},
+										"seconds_since_seen": {
+											"type": "integer"
+										}
+									}
+								}
+							},
+							"limits": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"archive",
+									"unpacked"
+								],
+								"properties": {
+									"archive": {
+										"type": "integer"
+									},
+									"unpacked": {
+										"type": "integer"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

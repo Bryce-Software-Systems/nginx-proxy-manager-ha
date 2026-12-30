@@ -72,6 +72,10 @@ COPY --from=smartsync /configs /smartsync/configs
 COPY docker/openappsec/smartsync.yaml /smartsync/configs/bootstrapConfig.yaml
 COPY docker/openappsec/start-agent.sh /usr/local/bin/npm-appsec-start
 COPY docker/openappsec/ps.sh /usr/local/bin/ps
+# The basic model as shipped, to return to after an advanced one
+RUN sh /nano-service-installers/install-cp-nano-service-http-transaction-handler.sh --noexec --keep --target /tmp/hth >/dev/null \
+	&& install -D -m 644 /tmp/hth/resources/waap.data /opt/openappsec/basic-model/waap.data \
+	&& rm -rf /tmp/hth
 RUN printf '/opt/openappsec/musl\n/usr/lib/cpnano\n/etc/cp/lib\n' > /etc/ld-musl-x86_64.path \
 	&& chmod 755 /usr/local/bin/npm-appsec-start /usr/local/bin/ps
 

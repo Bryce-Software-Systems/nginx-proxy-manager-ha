@@ -5,7 +5,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 export const statusFile = "/data/.ha/status.json";
 export const agentFile = "/run/npm-appsec/agent.json";
 
-function agentState() {
+export function agentState() {
 	try {
 		const value = JSON.parse(readFileSync(agentFile, "utf8"));
 		return Date.now() - value.time < 200000 ? value : null;

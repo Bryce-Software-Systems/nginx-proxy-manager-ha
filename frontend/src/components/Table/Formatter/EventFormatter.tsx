@@ -17,6 +17,8 @@ const getEventValue = (event: AuditLog) => {
 			return event.meta?.incomingPort || "N/A";
 		case "certificate":
 			return event.meta?.domainNames?.join(", ") || event.meta?.niceName || "N/A";
+		case "security-model":
+			return event.meta?.version || "N/A";
 		default:
 			return `UNKNOWN EVENT TYPE: ${event.objectType}`;
 	}
@@ -56,6 +58,7 @@ const getIcon = (row: AuditLog) => {
 			ico = <IconLock size={16} className={c} />;
 			break;
 		case "certificate":
+		case "security-model":
 			ico = <IconShield size={16} className={c} />;
 			break;
 	}
