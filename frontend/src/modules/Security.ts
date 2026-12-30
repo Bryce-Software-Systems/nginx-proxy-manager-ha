@@ -26,3 +26,19 @@ export const securityFromForm = (values: ReturnType<typeof securityToForm>): Hos
 	ipAllow: lines(values.ipAllow),
 	ipDeny: lines(values.ipDeny),
 });
+
+export type HostConfiguration = "inherit" | "custom" | "disabled";
+type Waf = ReturnType<typeof securityToForm>["waf"];
+
+export const hostConfiguration = (waf: Waf): HostConfiguration => {
+	if (!waf.enabled) return "disabled";
+	return !waf.policy && waf.mode === "policy" ? "inherit" : "custom";
+};
+
+// A custom configuration starts out pinned to the global policy. Exceptions and everything else are kept.
+export const withConfiguration = (waf: Waf, configuration: HostConfiguration, globalPolicy: string): Waf => {
+	if (configuration === "disabled") return { ...waf, enabled: false };
+	if (configuration === "inherit") return { ...waf, enabled: true, policy: "", mode: "policy" };
+	const custom = hostConfiguration({ ...waf, enabled: true }) === "custom";
+	return { ...waf, enabled: true, policy: custom ? waf.policy : globalPolicy };
+};

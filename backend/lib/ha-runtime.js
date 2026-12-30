@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { hostname } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { policyHosts } from "../appsec/policy.js";
-import { defaultSecurity, effectiveHost, protectedHost } from "../appsec/security.js";
+import { defaultSecurity, effectiveHost, protectedHost, upgradeSecurity } from "../appsec/security.js";
 import db, { transactionScope } from "../db.js";
 import { global as logger } from "../logger.js";
 import errs from "./error.js";
@@ -124,7 +124,7 @@ async function sync() {
 	const state = open("state:" + row.revision, row.payload);
 	const dir = stage(state);
 	try {
-		const nextSecurity = state.security ?? defaultSecurity();
+		const nextSecurity = upgradeSecurity(state.security);
 		const result = await validate(dir, nextSecurity, { bypass: bypassFor(nextSecurity) });
 		if (
 			(await checkWriter()) !== identity ||
@@ -230,14 +230,12 @@ export async function withCertificateOrder(run) {
 	}
 }
 
-// Applies the global default to proxy hosts created by this change, and forgets deleted ones
-function protect_new_hosts(value, before, after) {
-	const id = (name) => /^nginx\/proxy_host\/(\d+)\.conf$/.exec(name)?.[1];
-	for (const name of Object.keys(after)) {
-		const host = id(name);
-		if (host && !before[name] && !value.hosts[host] && value.defaults.protect_new_hosts)
-			value.hosts[host] = protectedHost();
-	}
+// Hosts created by this change inherit the global policy, unless that is switched off. Told apart by id, so that an
+// older host whose Nginx file only now appears, because it was enabled again, keeps what it had.
+async function protectNewHosts(trx, value, lastId) {
+	if (!value.defaults.protect_new_hosts) return;
+	const created = await trx("proxy_host").where("id", ">", lastId).where({ is_deleted: 0 }).pluck("id");
+	for (const id of created) value.hosts[id] ??= protectedHost();
 }
 
 async function mutate(fn, scheduled = false) {
@@ -269,8 +267,9 @@ async function mutate(fn, scheduled = false) {
 			const state = open("state:" + row.revision, row.payload);
 			dir = stage(state);
 			point("work", dir);
-			const before = state.security ?? defaultSecurity();
+			const before = upgradeSecurity(state.security);
 			const scope = { pool, trx, watchdog, security: structuredClone(before) };
+			const lastId = Number((await trx("proxy_host").max("id as id").first()).id ?? 0);
 			await transactionScope.run(scope, fn);
 			if (scope.operation) {
 				await trx("npm_ha.challenge").where({ operation: scope.operation }).delete();
@@ -278,7 +277,7 @@ async function mutate(fn, scheduled = false) {
 					throw new Error("Lost ACME ownership");
 			}
 			const files = capture(dir);
-			protect_new_hosts(scope.security, state.files, files);
+			await protectNewHosts(trx, scope.security, lastId);
 			if (
 				JSON.stringify(files) === JSON.stringify(state.files) &&
 				JSON.stringify(scope.security) === JSON.stringify(before)

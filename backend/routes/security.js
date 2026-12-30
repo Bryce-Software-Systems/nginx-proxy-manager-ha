@@ -52,6 +52,15 @@ route("/")
 		),
 	);
 
+route("/apply").post(
+	handle(async (req, access) =>
+		internalSecurity.applyGlobal(
+			access,
+			(await apiValidator(getValidationSchema("/security/apply", "post"), req.body)).hosts,
+		),
+	),
+);
+
 route("/model").get(handle((_, access) => internalSecurity.getModel(access)));
 
 // The archive is the request body itself, so that it is read only once the administrator is known

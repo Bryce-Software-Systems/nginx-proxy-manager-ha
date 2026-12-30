@@ -10,11 +10,15 @@ import { canaryHost, defaultPolicy, PolicyError, parsePolicy, policyHeader, poli
 import {
 	defaultHost,
 	defaultSecurity,
+	effectiveHost,
+	hostConfiguration,
 	hostFingerprint,
 	importedSecurity,
+	inheritGlobalPolicy,
 	nginxHost,
 	renderSecurityPolicy,
 	SecurityError,
+	upgradeSecurity,
 	validateGlobal,
 	validateHost,
 } from "../appsec/security.js";
@@ -272,4 +276,35 @@ test("policy is not reported current while inspection is down", async () => {
 		await report(1n, "", { ...state, inspecting });
 		assert.equal(JSON.parse(readFileSync(file, "utf8")).policyCurrent, inspecting);
 	}
+});
+
+test("inheriting hosts follow the global policy, and applying it keeps everything else", () => {
+	const security = secured();
+	assert.equal(hostConfiguration(effectiveHost(security, 1)), "custom");
+	assert.equal(hostConfiguration(effectiveHost(security, 2)), "disabled");
+	const before = structuredClone(security.hosts[1]);
+	const fingerprint = hostFingerprint(security, 1, ["a.test"]);
+
+	inheritGlobalPolicy(security, [1, 2]);
+	assert.equal(hostConfiguration(effectiveHost(security, 1)), "inherit");
+	assert.equal(hostConfiguration(effectiveHost(security, 2)), "inherit");
+	assert.deepEqual(security.hosts[1], { ...before, waf: { ...before.waf, policy: null, mode: "policy" } });
+	assert.notEqual(hostFingerprint(security, 1, ["a.test"]), fingerprint);
+
+	security.hosts[3] = validateHost({ waf: { enabled: true, policy: "strict" } }, security);
+	security.defaults.policy = "monitor";
+	assert.equal(effectiveHost(security, 1).effective.mode, "detect");
+	assert.equal(effectiveHost(security, 2).effective.mode, "detect");
+	assert.equal(effectiveHost(security, 3).effective.policy, "strict");
+	assert.equal(hostConfiguration(effectiveHost(security, 3)), "custom");
+});
+
+test("inheritance is switched on once for stored settings and can then be switched off", () => {
+	const old = { ...secured(), version: 1 };
+	old.defaults.protect_new_hosts = false;
+	const upgraded = upgradeSecurity(old);
+	assert.equal(upgraded.defaults.protect_new_hosts, true);
+	assert.deepEqual(upgraded.hosts, old.hosts);
+	upgraded.defaults.protect_new_hosts = false;
+	assert.equal(upgradeSecurity(upgraded).defaults.protect_new_hosts, false);
 });

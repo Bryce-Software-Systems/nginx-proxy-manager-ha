@@ -12,13 +12,23 @@ export const builtinPolicies = {
 	monitor: { name: "Monitor only", mode: "detect", confidence: "high" },
 };
 
+// Version 2 turned inheritance of the global policy on for new hosts
+const securityVersion = 2;
+
 export const defaultSecurity = (base = defaultPolicy) => ({
-	version: 1,
-	defaults: { protect_new_hosts: false, policy: "recommended", retention_days: 30 },
+	version: securityVersion,
+	defaults: { protect_new_hosts: true, policy: "recommended", retention_days: 30 },
 	policies: {},
 	hosts: {},
 	base,
 });
+
+// Settings as stored by an earlier release. Inheritance is switched on once; switching it off afterwards sticks.
+export function upgradeSecurity(security) {
+	if (!security) return defaultSecurity();
+	if (security.version >= securityVersion) return security;
+	return { ...security, version: securityVersion, defaults: { ...security.defaults, protect_new_hosts: true } };
+}
 
 export const defaultHost = () => ({
 	waf: { enabled: false, policy: null, mode: "policy", fail_open: false, exceptions: [] },
@@ -37,6 +47,20 @@ export const protectedHost = () => {
 	host.waf.enabled = true;
 	return host;
 };
+
+// Whether a host follows the global policy, has its own, or is not inspected
+export const hostConfiguration = ({ waf }) => {
+	if (!waf.enabled) return "disabled";
+	return waf.policy === null && waf.mode === "policy" ? "inherit" : "custom";
+};
+
+// Makes hosts follow the global policy. Exceptions, the failure behaviour and every other setting stay as they are.
+export function inheritGlobalPolicy(security, ids) {
+	for (const id of ids) {
+		const { effective, ...host } = effectiveHost(security, id);
+		security.hosts[id] = { ...host, waf: { ...host.waf, enabled: true, policy: null, mode: "policy" } };
+	}
+}
 
 export const allPolicies = (security) => ({ ...builtinPolicies, ...security.policies });
 

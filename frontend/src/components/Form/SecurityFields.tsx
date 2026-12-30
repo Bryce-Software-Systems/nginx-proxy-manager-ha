@@ -5,6 +5,7 @@ import { Alert } from "react-bootstrap";
 import type { HostSecurity, SecurityException, SecurityGlobal } from "src/api/backend";
 import { useSecurityStatus } from "src/hooks";
 import { intl, T } from "src/locale";
+import { type HostConfiguration, hostConfiguration, withConfiguration } from "src/modules/Security";
 
 const exceptionTypes = ["url", "parameter", "source_ip"] as const;
 
@@ -132,8 +133,9 @@ interface Props {
 }
 
 export function SecurityFields({ global, current, hostId }: Props) {
-	const { values } = useFormikContext<any>();
+	const { values, setFieldValue } = useFormikContext<any>();
 	const { waf } = values.security;
+	const configuration = hostConfiguration(waf);
 	const status = useSecurityStatus(!!current);
 	// What the replicas report as applied, which can lag behind what is saved
 	const deployment = status.data?.hosts.find((host) => host.id === hostId)?.deployment;
@@ -143,33 +145,74 @@ export function SecurityFields({ global, current, hostId }: Props) {
 		<>
 			{global.appsec ? (
 				<>
-					<Toggle name="security.waf.enabled" label="security.waf" help="security.waf.help" />
-					{waf.enabled ? (
-						<>
-							<Select
-								name="security.waf.policy"
-								label="security.policy"
-								options={[
-									[
-										"",
-										intl.formatMessage(
-											{ id: "security.policy.default" },
-											{ name: policies[global.defaults.policy]?.name },
-										),
-									],
-									...Object.entries(policies).map(
-										([id, policy]) => [id, policy.name] as [string, string],
+					<Row name="security.configuration" label="security.waf">
+						<select
+							id="security-configuration"
+							className="form-select"
+							value={configuration}
+							onChange={(event) =>
+								setFieldValue(
+									"security.waf",
+									withConfiguration(
+										waf,
+										event.target.value as HostConfiguration,
+										global.defaults.policy,
 									),
-								]}
-							/>
-							<Select
-								name="security.waf.mode"
-								label="security.mode"
-								options={["policy", "prevent", "detect"].map((mode) => [
-									mode,
-									intl.formatMessage({ id: `security.mode.${mode}` }),
-								])}
-							/>
+								)
+							}
+						>
+							{(["inherit", "custom", "disabled"] as const).map((value) => (
+								<option key={value} value={value}>
+									{intl.formatMessage({ id: `security.configuration.${value}` })}
+								</option>
+							))}
+						</select>
+						<div className="form-text">
+							<T id="security.waf.help" />
+						</div>
+					</Row>
+					{configuration !== "disabled" ? (
+						<>
+							{configuration === "inherit" ? (
+								<Alert variant="info">
+									<T
+										id="security.configuration.follows"
+										data={{ name: policies[global.defaults.policy]?.name }}
+									/>
+								</Alert>
+							) : (
+								<>
+									<Select
+										name="security.waf.policy"
+										label="security.policy"
+										options={[
+											// Only a host that changed just the mode has no policy of its own
+											...(waf.policy
+												? []
+												: [
+														[
+															"",
+															intl.formatMessage(
+																{ id: "security.policy.default" },
+																{ name: policies[global.defaults.policy]?.name },
+															),
+														] as [string, string],
+													]),
+											...Object.entries(policies).map(
+												([id, policy]) => [id, policy.name] as [string, string],
+											),
+										]}
+									/>
+									<Select
+										name="security.waf.mode"
+										label="security.mode"
+										options={["policy", "prevent", "detect"].map((mode) => [
+											mode,
+											intl.formatMessage({ id: `security.mode.${mode}` }),
+										])}
+									/>
+								</>
+							)}
 							<Toggle name="security.waf.failOpen" label="security.fail-open" />
 							{waf.failOpen ? (
 								<Alert variant="warning">

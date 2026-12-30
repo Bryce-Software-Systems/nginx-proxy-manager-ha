@@ -758,6 +758,18 @@
 	"security.agents": {
 		"defaultMessage": "Töökorras kontrolliagendid"
 	},
+	"security.apply": {
+		"defaultMessage": "Rakenda üldpoliitika olemasolevatele hostidele"
+	},
+	"security.apply.button": {
+		"defaultMessage": "Rakenda valitutele ({total})"
+	},
+	"security.apply.confirm": {
+		"defaultMessage": "Valitud hostid pärivad üldpoliitika ({name}) ja selle hilisemad muudatused. Kohandatud poliitikad ja režiimid asendatakse ning kaitse lülitatakse sisse seal, kus see on väljas. Erandid ja muud turvaseaded säilivad."
+	},
+	"security.apply.none": {
+		"defaultMessage": "Kõik puhverhostid pärivad juba üldpoliitikat."
+	},
 	"security.audit": {
 		"defaultMessage": "Seadistuse muudatused kirjutatakse auditilogisse"
 	},
@@ -794,6 +806,21 @@
 	"security.confidence.medium": {
 		"defaultMessage": "Keskmine (rangeim)"
 	},
+	"security.configuration": {
+		"defaultMessage": "Seadistus"
+	},
+	"security.configuration.custom": {
+		"defaultMessage": "Kohandatud"
+	},
+	"security.configuration.disabled": {
+		"defaultMessage": "Keelatud"
+	},
+	"security.configuration.follows": {
+		"defaultMessage": "Järgib üldpoliitikat ({name}) ja muutub koos sellega."
+	},
+	"security.configuration.inherit": {
+		"defaultMessage": "Päri üldpoliitika"
+	},
 	"security.connection-limit": {
 		"defaultMessage": "Ühendusi kliendi kohta"
 	},
@@ -804,7 +831,7 @@
 		"defaultMessage": "Kohandatud poliitikad"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Vaikepoliitika"
+		"defaultMessage": "Üldpoliitika"
 	},
 	"security.defaults": {
 		"defaultMessage": "Vaikeväärtused ja poliitikad"
@@ -999,7 +1026,7 @@
 		"defaultMessage": "Vaikimisi ({name})"
 	},
 	"security.protect-new": {
-		"defaultMessage": "Kaitse uued puhverhostid automaatselt"
+		"defaultMessage": "Uued puhverhostid pärivad üldpoliitika"
 	},
 	"security.protected": {
 		"defaultMessage": "Kaitstud hostid"

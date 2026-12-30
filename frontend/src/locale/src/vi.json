@@ -758,6 +758,18 @@
 	"security.agents": {
 		"defaultMessage": "Tác nhân kiểm tra hoạt động tốt"
 	},
+	"security.apply": {
+		"defaultMessage": "Áp dụng chính sách chung cho các máy chủ hiện có"
+	},
+	"security.apply.button": {
+		"defaultMessage": "Áp dụng cho mục đã chọn ({total})"
+	},
+	"security.apply.confirm": {
+		"defaultMessage": "Các máy chủ được chọn sẽ kế thừa chính sách chung ({name}), kể cả các thay đổi sau này. Chính sách và chế độ tùy chỉnh bị thay thế, và bảo vệ được bật ở nơi đang tắt. Ngoại lệ và các thiết lập bảo mật khác được giữ nguyên."
+	},
+	"security.apply.none": {
+		"defaultMessage": "Mọi máy chủ proxy đã kế thừa chính sách chung."
+	},
 	"security.audit": {
 		"defaultMessage": "Thay đổi cấu hình được ghi trong nhật ký kiểm toán"
 	},
@@ -794,6 +806,21 @@
 	"security.confidence.medium": {
 		"defaultMessage": "Trung bình (chặt chẽ nhất)"
 	},
+	"security.configuration": {
+		"defaultMessage": "Cấu hình"
+	},
+	"security.configuration.custom": {
+		"defaultMessage": "Tùy chỉnh"
+	},
+	"security.configuration.disabled": {
+		"defaultMessage": "Đã tắt"
+	},
+	"security.configuration.follows": {
+		"defaultMessage": "Theo chính sách chung ({name}) và thay đổi cùng nó."
+	},
+	"security.configuration.inherit": {
+		"defaultMessage": "Kế thừa chính sách chung"
+	},
 	"security.connection-limit": {
 		"defaultMessage": "Số kết nối mỗi máy khách"
 	},
@@ -804,7 +831,7 @@
 		"defaultMessage": "Chính sách tùy chỉnh"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Chính sách mặc định"
+		"defaultMessage": "Chính sách chung"
 	},
 	"security.defaults": {
 		"defaultMessage": "Mặc định và chính sách"
@@ -999,7 +1026,7 @@
 		"defaultMessage": "Mặc định ({name})"
 	},
 	"security.protect-new": {
-		"defaultMessage": "Tự động bảo vệ máy chủ proxy mới"
+		"defaultMessage": "Máy chủ proxy mới kế thừa chính sách chung"
 	},
 	"security.protected": {
 		"defaultMessage": "Máy chủ được bảo vệ"

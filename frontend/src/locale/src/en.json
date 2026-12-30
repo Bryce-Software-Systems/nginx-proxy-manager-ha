@@ -758,6 +758,18 @@
 	"security.agents": {
 		"defaultMessage": "Healthy inspection agents"
 	},
+	"security.apply": {
+		"defaultMessage": "Apply global policy to existing hosts"
+	},
+	"security.apply.button": {
+		"defaultMessage": "Apply to selected ({total})"
+	},
+	"security.apply.confirm": {
+		"defaultMessage": "The selected hosts will inherit the global policy ({name}), including later changes to it. Custom policies and modes are replaced, and protection is turned on where it is off. Exceptions and other security settings are kept."
+	},
+	"security.apply.none": {
+		"defaultMessage": "Every proxy host already inherits the global policy."
+	},
 	"security.audit": {
 		"defaultMessage": "Configuration changes are recorded in the audit log"
 	},
@@ -794,6 +806,21 @@
 	"security.confidence.medium": {
 		"defaultMessage": "Medium (strictest)"
 	},
+	"security.configuration": {
+		"defaultMessage": "Configuration"
+	},
+	"security.configuration.custom": {
+		"defaultMessage": "Custom"
+	},
+	"security.configuration.disabled": {
+		"defaultMessage": "Disabled"
+	},
+	"security.configuration.follows": {
+		"defaultMessage": "Follows the global policy ({name}) and changes with it."
+	},
+	"security.configuration.inherit": {
+		"defaultMessage": "Inherit global policy"
+	},
 	"security.connection-limit": {
 		"defaultMessage": "Connections per client"
 	},
@@ -804,7 +831,7 @@
 		"defaultMessage": "Custom policies"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Default policy"
+		"defaultMessage": "Global policy"
 	},
 	"security.defaults": {
 		"defaultMessage": "Defaults and policies"
@@ -999,7 +1026,7 @@
 		"defaultMessage": "Default ({name})"
 	},
 	"security.protect-new": {
-		"defaultMessage": "Protect new proxy hosts automatically"
+		"defaultMessage": "New proxy hosts inherit the global policy"
 	},
 	"security.protected": {
 		"defaultMessage": "Protected hosts"

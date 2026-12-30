@@ -82,6 +82,11 @@
 				"$ref": "./paths/security/put.json"
 			}
 		},
+		"/security/apply": {
+			"post": {
+				"$ref": "./paths/security/apply/post.json"
+			}
+		},
 		"/security/model": {
 			"get": {
 				"$ref": "./paths/security/model/get.json"

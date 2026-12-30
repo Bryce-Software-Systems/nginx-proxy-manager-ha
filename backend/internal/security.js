@@ -1,9 +1,11 @@
 import {
 	builtinPolicies,
 	effectiveHost,
+	hostConfiguration,
+	hostFingerprint,
+	inheritGlobalPolicy,
 	SecurityError,
 	validateGlobal,
-	hostFingerprint,
 	validateHost,
 } from "../appsec/security.js";
 import db, { transactionScope } from "../db.js";
@@ -130,6 +132,25 @@ const internalSecurity = {
 		return view;
 	},
 
+	// The hosts are named by the caller, so that exactly the ones shown for confirmation change
+	applyGlobal: async (access, ids) => {
+		await allow(access, "settings:update");
+		if (!appsecEnabled) throw new errs.ValidationError("open-appsec is disabled on this installation");
+		const hosts = await db()("proxy_host").whereIn("id", ids).where({ is_deleted: 0 }).select("id", "domain_names");
+		if (hosts.length !== ids.length) throw new errs.ValidationError("A selected proxy host no longer exists");
+		const { security } = transactionScope.getStore();
+		inheritGlobalPolicy(security, ids);
+		await internalAuditLog.add(access, {
+			action: "updated",
+			object_type: "setting",
+			meta: {
+				name: "Global security policy applied",
+				domain_names: hosts.flatMap((host) => domains(host.domain_names)),
+			},
+		});
+		return { updated: ids };
+	},
+
 	status: async (access) => {
 		await allow(access, "settings:get");
 		const security = currentSecurity();
@@ -159,6 +180,7 @@ const internalSecurity = {
 					policy: effective.name,
 					fail_open: waf.fail_open,
 					exceptions: waf.exceptions.length,
+					configuration: hostConfiguration({ waf }),
 				};
 			}),
 		};
