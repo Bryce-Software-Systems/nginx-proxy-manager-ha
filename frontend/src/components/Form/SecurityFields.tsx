@@ -5,7 +5,7 @@ import { Alert } from "react-bootstrap";
 import type { HostSecurity, SecurityException, SecurityGlobal } from "src/api/backend";
 import { useSecurityStatus } from "src/hooks";
 import { intl, T } from "src/locale";
-import { type HostConfiguration, hostConfiguration, withConfiguration } from "src/modules/Security";
+import { failureLabel, type HostConfiguration, hostConfiguration, withConfiguration } from "src/modules/Security";
 
 const exceptionTypes = ["url", "parameter", "source_ip"] as const;
 
@@ -213,8 +213,36 @@ export function SecurityFields({ global, current, hostId }: Props) {
 									/>
 								</>
 							)}
-							<Toggle name="security.waf.failOpen" label="security.fail-open" />
-							{waf.failOpen ? (
+							<Row name="security.waf.failOpen" label="security.failure">
+								<select
+									id="security-waf-failOpen"
+									className="form-select"
+									value={String(waf.failOpen)}
+									onChange={(event) =>
+										setFieldValue(
+											"security.waf.failOpen",
+											{ true: true, false: false, null: null }[event.target.value],
+										)
+									}
+								>
+									<option value="null">
+										{intl.formatMessage(
+											{ id: "security.failure.inherit" },
+											{
+												name: intl.formatMessage({
+													id: failureLabel(global.defaults.failOpen),
+												}),
+											},
+										)}
+									</option>
+									{[true, false].map((value) => (
+										<option key={String(value)} value={String(value)}>
+											{intl.formatMessage({ id: failureLabel(value) })}
+										</option>
+									))}
+								</select>
+							</Row>
+							{(waf.failOpen ?? global.defaults.failOpen) ? (
 								<Alert variant="warning">
 									<T id="security.fail-open.warning" />
 								</Alert>

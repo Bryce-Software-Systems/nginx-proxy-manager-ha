@@ -60,6 +60,20 @@ conf=/etc/cp/conf/cp-nano-http-transaction-handler-conf.json
 sed -i 's/"Container mode": \[/"Fail Open Mode state": [{"value": false}], "Container mode": [/' "$conf"
 grep -q '"Fail Open Mode state"' "$conf" || { log "Unable to set fail-closed mode"; stop 1; }
 
+# The agent gives up on a request after 3 seconds of inspection, and forgets one that is still arriving after a minute.
+# Fail-closed then refuses uploads that are only large or slow, in detect mode too: docker push, backups, media. The
+# limits are raised, but stay bounded so that a stuck or hostile request cannot hold resources indefinitely: 10 minutes
+# of inspection, an hour to arrive, and 1 second (a worker waits that long) for a single chunk.
+cat >/etc/cp/conf/settings.json <<'JSON'
+{"agentSettings": [
+	{"id": "npm-1", "key": "agent.reqProccessingTimeout.nginxModule", "value": "600000"},
+	{"id": "npm-2", "key": "agent.resProccessingTimeout.nginxModule", "value": "60000"},
+	{"id": "npm-3", "key": "agent.transactionEntryTimeoutMinutes.nginxModule", "value": "60"},
+	{"id": "npm-4", "key": "agent.reqBodyThreadTimeout.nginxModule", "value": "1000"},
+	{"id": "npm-5", "key": "agent.waitThreadTimeout.nginxModule", "value": "1000"}
+]}
+JSON
+
 # A model mounted by the operator is used until an administrator chooses one in the interface
 model=/advanced-model/open-appsec-advanced-model.tgz
 [ ! -f "$model" ] || tar -xzf "$model" -C /etc/cp/conf/waap

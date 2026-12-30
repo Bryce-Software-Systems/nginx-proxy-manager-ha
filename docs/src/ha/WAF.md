@@ -12,26 +12,40 @@ container, privileged mode, host IPC, added capability or persistent volume is n
   connection and request size limits, IP allow and deny lists, response headers, backend TLS verification and client
   certificates. No restart or file editing.
 - **Security page:** protected hosts, instance and agent health, revisions, events, custom policies, global defaults
-  (the global policy and whether new hosts inherit it), event retention the base open-appsec policy and the
+  (policy, enforcement mode, failure behaviour and whether new hosts inherit them), event retention the base open-appsec policy and the
   [machine learning model](#machine-learning-model).
 
 Both need an administrator. Changes are recorded in the audit log.
 
 ## Global policy
 
-The global policy is chosen under the defaults on the Security page. A host is in one of three states:
+The defaults on the Security page hold three separate settings:
+
+| Setting | Choices |
+| --- | --- |
+| Security policy | Recommended, Strict, or a custom policy: how confident the engine must be that a request is an attack |
+| Enforcement mode | Detect (record attacks) or Prevent (block them) |
+| Failure behaviour | Fail closed (refuse what cannot be inspected) or Fail open (let it through). Fail closed by default |
+
+A custom policy's own mode applies only to hosts that are explicitly given that policy. Saving a change to any of the
+three asks for confirmation, showing the resulting enforcement mode and the number of hosts that follow it. An upgrade
+takes the global mode from the policy that was the default, so a detect-only installation stays detect-only, and every
+host keeps the failure behaviour it had.
+
+A host is in one of three states:
 
 | Configuration | Behaviour |
 | --- | --- |
-| Inherit | Uses the global policy. Choosing another one, or editing it, applies on every instance |
+| Inherit | Follows the global policy and enforcement mode on every instance |
 | Custom | Has its own policy or mode. Changing the global choice does not change its policy |
 | Disabled | Not inspected |
 
 New hosts inherit by default. Upgrading from a release without this switches that on once for an existing installation,
 even if protecting new hosts was off; switch it off again on the Security page if you do not want it. Existing hosts do
 not change until you choose them under **Apply global policy to existing hosts**, which lists them first. That replaces
-custom policies and modes and turns protection on. Exceptions, the failure behaviour, rate limits and all other host
-settings are kept. No database migration is needed.
+custom policies and modes and turns protection on. Exceptions, a host's own failure behaviour, rate limits and all
+other host settings are kept. No database migration is needed. Failure behaviour is followed or overridden per host
+independently of the policy.
 
 ## Where state lives
 
@@ -138,9 +152,28 @@ before relying on it.
 
 ## Failure behaviour
 
+Two different things can refuse a request: a **detected attack**, only in Prevent mode, and an **inspection failure**,
+in either mode, when the host fails closed. Detect mode never refuses a request because of what inspection found. A host
+that only observes, and must never refuse anything, also needs **Fail open**.
+
 The attachment module is built from source with `docker/openappsec/attachment-fail-closed.patch`: upstream accepts
-requests while the module has no configuration or cannot register with the agent. The agent's fail-open setting is off,
-and registrations are accepted only after a policy has loaded.
+requests while the module has no configuration or cannot register with the agent. Here the failure behaviour of each
+host decides (`cp-nano-fail-open` in its server block). The agent's fail-open setting is off, and registrations are
+accepted only after a policy has loaded.
+
+Failures are written to the host's error log (`npm-inspection-failure reason=… action=…`) and shown on the Security
+page as **Inspection failures**, separately from blocked and detected attacks. One refusal cannot be told apart: a
+decision to drop that the agent itself returns is indistinguishable from a detected attack to the module, and then
+appears only as a 403 with no security event.
+
+### Large and slow uploads
+
+The engine's defaults are 3 seconds of inspection per request and 1 minute for a request to finish arriving. With fail
+closed, that refused `docker push` and other large or slow uploads with 403, in Detect mode too. The image raises them
+to 10 minutes of inspection and 60 minutes to arrive, and the wait for one chunk from 150 ms to 1 second. Beyond those,
+the failure behaviour applies and the request is listed as an inspection failure. Bodies are still inspected in full,
+which costs time: in testing on one shared VM, 80 MB took about 5 seconds and 300 MB about 200 seconds, so measure
+hosts that move very large files. Fail open avoids refusals there.
 
 **Agent crash, tested in one container.** A protected host was probed continuously with benign requests and SQL
 injection attempts, each marked so the backend log showed what arrived. No attack reached the backend in either case.
@@ -163,11 +196,24 @@ A hung but running agent, and a crash while a large request body is still upload
 A refused request has its connection closed without an HTTP response. The container's own health check only watches
 Nginx, so withdraw instances with `/health/traffic`.
 
-Fail open is per host. When the local enforcement probe fails twice, that instance recompiles those hosts without
-inspection and switches it back when the probe passes. Requests in the few seconds before that are refused.
+When the local enforcement probe fails twice, an instance also recompiles the hosts that fail open without inspection,
+and switches it back when the probe passes.
 
 `/health/traffic` fails when a host that fails closed cannot be inspected, so a load balancer withdraws the instance.
 It does not depend on PostgreSQL.
+
+## Known false positives in Prevent mode
+
+These are detections by the open-appsec engine, not inspection failures: they appear as `Prevent` events, fail open does
+not let them through, and Detect mode only records them. The engine is used unmodified, so they are not fixed here.
+Seen in testing with a Docker registry behind an inspected host (engine 1.1.38, confidence High):
+
+- **Binary uploads.** A 200 MB blob of random bytes was refused as "Cross Site Scripting, Evasion Techniques" in the
+  body. Binary content such as image layers, archives, backups or media can match attack patterns by chance.
+- **Docker's client.** Its `baggage` tracing header was flagged as an attack, so `docker push` was refused.
+
+Keep hosts that receive binary uploads in Detect mode, set for that host, unless you have verified the uploads in
+Prevent mode. A parameter exception does not cover a raw body or a header.
 
 ## Events and privacy
 

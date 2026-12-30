@@ -3,8 +3,8 @@
 import { canaryHost } from "../appsec/policy.js";
 import { isCidr } from "../appsec/security.js";
 
-// Either of these in any included file would let requests skip inspection
-const bypass = /cp-nano-nginx-attachment|ngx_cp_async_mode/;
+// Any of these in an included file would let requests skip inspection
+const bypass = /cp-nano-nginx-attachment|cp-nano-fail-open|ngx_cp_async_mode/;
 
 export const bypassesInspection = (text) => bypass.test(text);
 

@@ -749,6 +749,12 @@
 	"security.action": {
 		"defaultMessage": "Action"
 	},
+	"security.action.InspectionAllowed": {
+		"defaultMessage": "Inspection failure, allowed"
+	},
+	"security.action.InspectionBlocked": {
+		"defaultMessage": "Inspection failure, refused"
+	},
 	"security.add-policy": {
 		"defaultMessage": "Add policy"
 	},
@@ -831,10 +837,13 @@
 		"defaultMessage": "Custom policies"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Global policy"
+		"defaultMessage": "Security policy"
 	},
 	"security.defaults": {
 		"defaultMessage": "Defaults and policies"
+	},
+	"security.defaults.confirm": {
+		"defaultMessage": "{total} proxy hosts follow the global settings and will change."
 	},
 	"security.deployment-state": {
 		"defaultMessage": "Active on"
@@ -850,6 +859,9 @@
 	},
 	"security.detected": {
 		"defaultMessage": "Detected only (24h)"
+	},
+	"security.effective-mode": {
+		"defaultMessage": "Effective enforcement mode: {mode}"
 	},
 	"security.events": {
 		"defaultMessage": "Security events"
@@ -872,14 +884,35 @@
 	"security.exceptions": {
 		"defaultMessage": "Exceptions"
 	},
-	"security.fail-open": {
-		"defaultMessage": "Allow requests when inspection is unavailable"
-	},
 	"security.fail-open.badge": {
 		"defaultMessage": "Fail open"
 	},
 	"security.fail-open.warning": {
 		"defaultMessage": "Requests reach your service without inspection while the agent is down. Attacks in that window are not blocked. Leave this off for production hosts."
+	},
+	"security.failure": {
+		"defaultMessage": "Failure behaviour"
+	},
+	"security.failure.closed": {
+		"defaultMessage": "Fail closed"
+	},
+	"security.failure.help": {
+		"defaultMessage": "What happens to a request that cannot be inspected. This is separate from attack detection."
+	},
+	"security.failure.inherit": {
+		"defaultMessage": "Follow global: {name}"
+	},
+	"security.failure.open": {
+		"defaultMessage": "Fail open"
+	},
+	"security.failures": {
+		"defaultMessage": "Inspection failures (24h)"
+	},
+	"security.failures.allowed": {
+		"defaultMessage": "Allowed uninspected (24h)"
+	},
+	"security.failures.blocked": {
+		"defaultMessage": "Refused: not inspected (24h)"
 	},
 	"security.frame-options": {
 		"defaultMessage": "X-Frame-Options"

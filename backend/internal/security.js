@@ -178,7 +178,8 @@ const internalSecurity = {
 					protected: appsecEnabled && waf.enabled && Boolean(row.enabled),
 					mode: effective.mode,
 					policy: effective.name,
-					fail_open: waf.fail_open,
+					fail_open: effective.fail_open,
+					fail_open_inherited: waf.fail_open === null,
 					exceptions: waf.exceptions.length,
 					configuration: hostConfiguration({ waf }),
 				};

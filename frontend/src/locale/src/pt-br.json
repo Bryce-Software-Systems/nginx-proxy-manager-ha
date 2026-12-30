@@ -749,6 +749,12 @@
 	"security.action": {
 		"defaultMessage": "Ação"
 	},
+	"security.action.InspectionAllowed": {
+		"defaultMessage": "Falha de inspeção, permitida"
+	},
+	"security.action.InspectionBlocked": {
+		"defaultMessage": "Falha de inspeção, recusada"
+	},
 	"security.add-policy": {
 		"defaultMessage": "Adicionar política"
 	},
@@ -831,10 +837,13 @@
 		"defaultMessage": "Políticas personalizadas"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Política global"
+		"defaultMessage": "Política de segurança"
 	},
 	"security.defaults": {
 		"defaultMessage": "Padrões e políticas"
+	},
+	"security.defaults.confirm": {
+		"defaultMessage": "{total} hosts de proxy seguem as configurações globais e serão alterados."
 	},
 	"security.deployment-state": {
 		"defaultMessage": "Ativo em"
@@ -850,6 +859,9 @@
 	},
 	"security.detected": {
 		"defaultMessage": "Apenas detectados (24h)"
+	},
+	"security.effective-mode": {
+		"defaultMessage": "Modo de aplicação efetivo: {mode}"
 	},
 	"security.events": {
 		"defaultMessage": "Eventos de segurança"
@@ -872,14 +884,35 @@
 	"security.exceptions": {
 		"defaultMessage": "Exceções"
 	},
-	"security.fail-open": {
-		"defaultMessage": "Permitir requisições quando a inspeção estiver indisponível"
-	},
 	"security.fail-open.badge": {
 		"defaultMessage": "Libera em falha"
 	},
 	"security.fail-open.warning": {
 		"defaultMessage": "As requisições chegam ao seu serviço sem inspeção enquanto o agente estiver fora do ar. Ataques nesse intervalo não são bloqueados. Deixe desativado em hosts de produção."
+	},
+	"security.failure": {
+		"defaultMessage": "Comportamento em caso de falha"
+	},
+	"security.failure.closed": {
+		"defaultMessage": "Bloquear (fail closed)"
+	},
+	"security.failure.help": {
+		"defaultMessage": "O que acontece com uma requisição que não pode ser inspecionada. Isso é separado da detecção de ataques."
+	},
+	"security.failure.inherit": {
+		"defaultMessage": "Seguir o global: {name}"
+	},
+	"security.failure.open": {
+		"defaultMessage": "Liberar (fail open)"
+	},
+	"security.failures": {
+		"defaultMessage": "Falhas de inspeção (24h)"
+	},
+	"security.failures.allowed": {
+		"defaultMessage": "Permitidas sem inspeção (24h)"
+	},
+	"security.failures.blocked": {
+		"defaultMessage": "Recusadas: não inspecionadas (24h)"
 	},
 	"security.frame-options": {
 		"defaultMessage": "X-Frame-Options"

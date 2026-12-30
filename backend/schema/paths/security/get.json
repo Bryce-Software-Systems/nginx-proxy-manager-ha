@@ -36,7 +36,9 @@
 								"required": [
 									"protect_new_hosts",
 									"policy",
-									"retention_days"
+									"retention_days",
+									"mode",
+									"fail_open"
 								],
 								"properties": {
 									"protect_new_hosts": {
@@ -49,6 +51,16 @@
 										"type": "integer",
 										"minimum": 1,
 										"maximum": 3650
+									},
+									"mode": {
+										"type": "string",
+										"enum": [
+											"prevent",
+											"detect"
+										]
+									},
+									"fail_open": {
+										"type": "boolean"
 									}
 								}
 							},

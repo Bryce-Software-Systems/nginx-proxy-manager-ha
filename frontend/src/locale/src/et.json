@@ -749,6 +749,12 @@
 	"security.action": {
 		"defaultMessage": "Tegevus"
 	},
+	"security.action.InspectionAllowed": {
+		"defaultMessage": "Kontrolli rike, lubatud"
+	},
+	"security.action.InspectionBlocked": {
+		"defaultMessage": "Kontrolli rike, keelatud"
+	},
 	"security.add-policy": {
 		"defaultMessage": "Lisa poliitika"
 	},
@@ -831,10 +837,13 @@
 		"defaultMessage": "Kohandatud poliitikad"
 	},
 	"security.default-policy": {
-		"defaultMessage": "Üldpoliitika"
+		"defaultMessage": "Turvapoliitika"
 	},
 	"security.defaults": {
 		"defaultMessage": "Vaikeväärtused ja poliitikad"
+	},
+	"security.defaults.confirm": {
+		"defaultMessage": "{total} puhverserveri hosti järgivad üldisi seadeid ja muutuvad."
 	},
 	"security.deployment-state": {
 		"defaultMessage": "Aktiivne eksemplarides"
@@ -850,6 +859,9 @@
 	},
 	"security.detected": {
 		"defaultMessage": "Ainult tuvastatud (24 h)"
+	},
+	"security.effective-mode": {
+		"defaultMessage": "Kehtiv jõustamisrežiim: {mode}"
 	},
 	"security.events": {
 		"defaultMessage": "Turvasündmused"
@@ -872,14 +884,35 @@
 	"security.exceptions": {
 		"defaultMessage": "Erandid"
 	},
-	"security.fail-open": {
-		"defaultMessage": "Luba päringud, kui kontroll pole saadaval"
-	},
 	"security.fail-open.badge": {
 		"defaultMessage": "Läbilaskev tõrke korral"
 	},
 	"security.fail-open.warning": {
 		"defaultMessage": "Kuni agent ei tööta, jõuavad päringud teenuseni kontrollimata. Selle aja ründeid ei blokeerita. Tootmishostidel jäta välja lülitatuks."
+	},
+	"security.failure": {
+		"defaultMessage": "Käitumine rikke korral"
+	},
+	"security.failure.closed": {
+		"defaultMessage": "Keela (fail closed)"
+	},
+	"security.failure.help": {
+		"defaultMessage": "Mis juhtub päringuga, mida ei saa kontrollida. See on ründe tuvastamisest eraldi."
+	},
+	"security.failure.inherit": {
+		"defaultMessage": "Järgi üldist: {name}"
+	},
+	"security.failure.open": {
+		"defaultMessage": "Lase läbi (fail open)"
+	},
+	"security.failures": {
+		"defaultMessage": "Kontrolli rikked (24 h)"
+	},
+	"security.failures.allowed": {
+		"defaultMessage": "Lubatud kontrollimata (24 h)"
+	},
+	"security.failures.blocked": {
+		"defaultMessage": "Keelatud: kontrollimata (24 h)"
 	},
 	"security.frame-options": {
 		"defaultMessage": "Päis X-Frame-Options"
