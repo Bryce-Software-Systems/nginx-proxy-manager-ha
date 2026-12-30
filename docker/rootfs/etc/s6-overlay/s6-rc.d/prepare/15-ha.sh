@@ -23,3 +23,7 @@ if [ "${NPM_HA_ENABLED:-false}" = true ]; then
 	sed -i '/^webroot-path/d' /etc/letsencrypt.ini
 	umask 022
 fi
+
+if [ "${NPM_HA_ENABLED:-false}" != true ] && [ -n "${NPM_PROXY_PROTOCOL_TRUSTED:-}" ]; then
+	echo "WARNING: NPM_PROXY_PROTOCOL_TRUSTED only works with NPM_HA_ENABLED=true. No PROXY protocol listeners." >&2
+fi

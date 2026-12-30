@@ -414,8 +414,120 @@ addresses (`NPM_ADMIN_BIND`, `NPM_HEALTH_BIND`).
 `X-Real-IP` are removed. Behind a proxy or load balancer, set `NPM_TRUSTED_PROXIES` to its address ranges (`cdn` adds
 the Cloudflare and CloudFront lists). Upstream NPM trusts every private network instead.
 
+Behind a load balancer that passes TCP through, such as HAProxy or Tailscale, use [PROXY protocol](#proxy-protocol)
+instead.
+
 For Cloudflare Tunnel, put the tunnel token in `secrets/tunnel_token`, set `NPM_REAL_IP_HEADER=CF-Connecting-IP` and
 `NPM_TRUSTED_PROXIES` to the subnet of the Compose network the connector is on (`docker network inspect`), and
 start with `--profile tunnel`. Run the same tunnel on several hosts for replicas. Each connector stops while its own
 instance fails traffic health.
 
+## PROXY protocol
+
+Optional, HA mode only. A load balancer passes the TCP connection through, TLS still ends at NPM, and the PROXY
+protocol header tells NPM the client address. Ports 80 and 443 keep working as before; extra listeners, by default
+**8080** (HTTP) and **8443** (HTTPS), accept only connections that start with the header. Access lists, IP rules, rate
+limits, WAF exceptions and events, and access logs use the address from it. No database migration is involved, and
+hosts do not need to be saved again.
+
+| Variable | Default | Value |
+| --- | --- | --- |
+| `NPM_PROXY_PROTOCOL_TRUSTED` | empty (off) | Load balancer addresses, comma separated CIDRs. A `/0` is refused |
+| `NPM_PROXY_PROTOCOL_HTTP_PORT` | 8080 | Plain HTTP listener |
+| `NPM_PROXY_PROTOCOL_HTTPS_PORT` | 8443 | HTTPS listener |
+
+A connection to these ports from any other address is closed without a response. Forwarding headers sent by clients
+on them (`X-Forwarded-For`, `X-Real-IP` and `NPM_REAL_IP_HEADER`) are removed. `NPM_TRUSTED_PROXIES` keeps applying
+to 80 and 443 only, so both kinds of load balancer can run side by side while you move over.
+
+Trust the narrowest addresses possible, and also firewall the two ports so that only the load balancers reach them:
+a trusted peer chooses the client address. **Trust the address as NPM sees it.** A connection made from the Docker host
+itself, or relayed by Docker's userland proxy (for example IPv6 to an IPv4-only network), arrives from a Docker gateway
+address. If you have to trust that gateway, anything that can open such a connection is trusted too.
+
+### Enable
+
+Compose, adding `compose.proxy-protocol.yml`:
+
+```bash
+NPM_PROXY_PROTOCOL_TRUSTED=10.0.0.5/32,10.0.0.6/32 docker compose -f compose.yml -f compose.proxy-protocol.yml up -d
+```
+
+Swarm, adding `stack.proxy-protocol.yml`:
+
+```bash
+NPM_PROXY_PROTOCOL_TRUSTED=10.0.0.5/32,10.0.0.6/32 docker stack deploy --with-registry-auth -c stack.yml -c stack.proxy-protocol.yml npm
+```
+
+In Portainer, merge the overlay's `environment` and `ports` entries into the pasted stack. Every node replaces its
+task, one at a time.
+
+The listeners are refused, and the node does not activate a configuration, if a variable is invalid or a port is
+already used by a stream or a custom `listen` directive. The backend log says which. A server block with its own
+`real_ip_header` in its advanced configuration cannot be combined with PROXY protocol: Nginx rejects the duplicate.
+
+### HAProxy
+
+```
+frontend https
+    mode tcp
+    bind :443
+    default_backend npm_https
+
+frontend http
+    mode tcp
+    bind :80
+    default_backend npm_http
+
+backend npm_https
+    mode tcp
+    balance source
+    option httpchk GET /health/traffic
+    option redispatch
+    default-server check port 8089 inter 2s fall 2 rise 2 send-proxy-v2
+    server static  static:8443
+    server static0 static0:8443
+    server static1 static1:8443
+
+backend npm_http
+    mode tcp
+    balance source
+    option httpchk GET /health/traffic
+    option redispatch
+    default-server check port 8089 inter 2s fall 2 rise 2 send-proxy-v2
+    server static  static:8080
+    server static0 static0:8080
+    server static1 static1:8080
+```
+
+Health checks go to port 8089 without a PROXY header, so HAProxy must be able to reach that port. Do not add
+`ssl` to the `bind` or `server` lines: that would terminate TLS at HAProxy.
+
+### Tailscale
+
+On the node, forward the tailnet port to the listener and keep TLS passing through (do not use
+`--tls-terminated-tcp`):
+
+```bash
+tailscale serve --bg --tcp=443 --proxy-protocol=2 tcp://127.0.0.1:8443
+```
+
+This needs a Tailscale release that has `--proxy-protocol`. NPM then sees the connection coming from a Docker gateway
+address, so read the warning above before trusting it. This setup has not been tested.
+
+### Limits
+
+- Nginx accepts PROXY protocol version 1 as well as 2 on these listeners, from trusted addresses only.
+- Streams and the management port have no PROXY protocol listeners.
+- Server blocks you add yourself in `custom/http.conf` are not copied to the new ports.
+- Rate and connection limits are still counted per instance.
+
+### Check
+
+From a machine that is not a load balancer, this must fail without an HTTP status:
+
+```bash
+curl -v --haproxy-protocol https://HOST:8443/ --resolve HOST:8443:static
+```
+
+Through the load balancer, the host's access log in `/data/logs` must show your own address.

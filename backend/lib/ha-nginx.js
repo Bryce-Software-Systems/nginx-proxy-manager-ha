@@ -67,8 +67,10 @@ function realIp(conf, { header, proxies = "" } = {}) {
 	return stripped.replace(/^http \{$/m, (opening) => `${opening}\n${lines.map((line) => `  ${line}`).join("\n")}`);
 }
 
-export function instanceConf(conf, appsec, client, securityFile) {
+export function instanceConf(conf, appsec, client, securityFile, extra = []) {
 	if (!/^http \{$/m.test(conf)) throw new Error("Unexpected nginx.conf layout");
-	const include = securityFile ? `  include ${securityFile};\n` : "";
+	const include = [...(securityFile ? [`include ${securityFile};`] : []), ...extra]
+		.map((line) => `  ${line}\n`)
+		.join("");
 	return realIp(conf, client).replace(/^http \{$/m, (line) => `${line}\n${include}${appsec ? inspected : health}`);
 }

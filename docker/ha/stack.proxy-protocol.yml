@@ -1,0 +1,20 @@
+# Optional PROXY protocol listeners for a load balancer that passes TCP through. Use alongside stack.yml.
+# See README.md, "PROXY protocol".
+version: "3.8"
+
+services:
+  npm:
+    environment:
+      # The load balancer addresses, comma separated CIDRs, as the node sees their connections
+      NPM_PROXY_PROTOCOL_TRUSTED: "${NPM_PROXY_PROTOCOL_TRUSTED:?Set the load balancer addresses}"
+      NPM_PROXY_PROTOCOL_HTTP_PORT: "${NPM_PROXY_PROTOCOL_HTTP_PORT:-8080}"
+      NPM_PROXY_PROTOCOL_HTTPS_PORT: "${NPM_PROXY_PROTOCOL_HTTPS_PORT:-8443}"
+    ports:
+      - target: ${NPM_PROXY_PROTOCOL_HTTP_PORT:-8080}
+        published: ${NPM_PROXY_PROTOCOL_HTTP_PORT:-8080}
+        protocol: tcp
+        mode: host
+      - target: ${NPM_PROXY_PROTOCOL_HTTPS_PORT:-8443}
+        published: ${NPM_PROXY_PROTOCOL_HTTPS_PORT:-8443}
+        protocol: tcp
+        mode: host
