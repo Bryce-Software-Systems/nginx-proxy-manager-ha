@@ -358,10 +358,11 @@ test("global failure behaviour reaches inheriting hosts and leaves overrides alo
 
 test("a request that could not be inspected is recorded apart from attacks", () => {
 	const line =
-		'2026/12/30 16:18:23 [warn] 939#939: *396 npm-inspection-failure reason=processing-timeout action=blocked, client: 10.0.0.9, server: registry.test, request: "PUT /v2/a/blobs/uploads/0123456789abcdef0123456789abcdef?_state=secret HTTP/1.1", host: "registry.test"';
+		'2026/12/30 16:18:23 [warn] 939#939: *396 npm-inspection-failure reason=timeout action=blocked phase=req_header_handler elapsed_ms=1000 timeout_ms=1000, client: 10.0.0.9, server: registry.test, request: "PUT /v2/a/blobs/uploads/0123456789abcdef0123456789abcdef?_state=secret HTTP/1.1", host: "registry.test"';
 	const event = parseFailure(line);
 	assert.equal(event.action, "InspectionBlocked");
-	assert.equal(event.incident, "processing-timeout");
+	assert.equal(event.incident, "timeout: req_header_handler");
+	assert.equal(event.matched, "1000 of 1000 ms");
 	assert.equal(event.host, "registry.test");
 	assert.equal(event.path, "/v2/a/blobs/uploads/[redacted]");
 	// Text from the client cannot forge a record

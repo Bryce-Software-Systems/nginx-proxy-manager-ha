@@ -42,23 +42,23 @@ export function parseEvent(line) {
 // Written to a host's error log by the attachment module for a request it could not inspect. This is not a detected
 // attack. Anchored to the start of the line: everything after it, the request line included, comes from the client.
 const failure =
-	/^(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d:\d\d) \[warn\] \d+#\d+: \*\d+ npm-inspection-failure reason=([a-z-]+) action=(allowed|blocked), client: ([^,]+), server: ([^,]*), request: "([A-Z]+) ([^" ]*)/;
+	/^(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d:\d\d) \[warn\] \d+#\d+: \*\d+ npm-inspection-failure reason=([a-z-]+) action=(allowed|blocked) phase=([a-z_]+) elapsed_ms=(\d+) timeout_ms=(\d+), client: ([^,]+), server: ([^,]*), request: "([A-Z]+) ([^" ]*)/;
 
 export function parseFailure(line) {
 	const match = failure.exec(line);
 	if (!match) return null;
-	const [, year, month, day, time, reason, action, client, server, method, uri] = match;
+	const [, year, month, day, time, reason, action, phase, elapsed, timeout, client, server, method, uri] = match;
 	return {
 		// Nginx writes local time
 		time: new Date(`${year}-${month}-${day}T${time}`),
 		host: clip(server, 253),
 		action: action === "blocked" ? "InspectionBlocked" : "InspectionAllowed",
-		incident: clip(reason, 80),
+		incident: clip(`${reason}: ${phase}`, 80),
 		severity: "",
 		source_ip: clip(client, 64),
 		method: clip(method, 10),
 		path: maskPath(uri),
-		matched: "",
+		matched: Number(timeout) ? `${elapsed} of ${timeout} ms` : "",
 	};
 }
 

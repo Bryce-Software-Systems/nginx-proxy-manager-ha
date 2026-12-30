@@ -1,6 +1,6 @@
-diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hook_threads.c b/attachments/nginx/ngx_module/ngx_cp_hook_threads.c
+diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hook_threads.c d/attachments/nginx/ngx_module/ngx_cp_hook_threads.c
 --- a/attachments/nginx/ngx_module/ngx_cp_hook_threads.c	2026-08-20 12:41:51.000000000 +0000
-+++ b/attachments/nginx/ngx_module/ngx_cp_hook_threads.c	2026-12-30 16:40:26.341902468 +0000
++++ d/attachments/nginx/ngx_module/ngx_cp_hook_threads.c	2026-12-30 19:01:41.738266230 +0000
 @@ -56,7 +56,7 @@
  extern struct timeval metric_timeout; ///< Holds per-session metric timeout.
  
@@ -10,9 +10,9 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hook_threads.c b/attachments/ngi
  static uint current_registration_duration_msec = MIN_REGISTRATION_DURATION_MSEC;
  static struct timeval registration_timeout = (struct timeval){0};
  
-diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_module/ngx_cp_hooks.c
+diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c d/attachments/nginx/ngx_module/ngx_cp_hooks.c
 --- a/attachments/nginx/ngx_module/ngx_cp_hooks.c	2026-08-20 12:41:51.000000000 +0000
-+++ b/attachments/nginx/ngx_module/ngx_cp_hooks.c	2026-12-30 16:40:34.466866696 +0000
++++ d/attachments/nginx/ngx_module/ngx_cp_hooks.c	2026-12-30 19:01:41.781819832 +0000
 @@ -19,6 +19,7 @@
  #include <ngx_files.h>
  #include <ngx_string.h>
@@ -39,7 +39,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
  extern ngx_module_t ngx_http_cp_attachment_module; ///< CP Attachment module
  
  static const ngx_int_t not_a_static_resource = NOT_A_STATIC_RESOURCE;
-@@ -310,6 +322,35 @@
+@@ -310,6 +322,67 @@
      return 1;
  }
  
@@ -50,6 +50,9 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
 +    ngx_cp_attachment_conf_t *conf = ngx_http_get_module_loc_conf(request, ngx_http_cp_attachment_module);
 +    fail_mode_verdict = conf != NULL && conf->fail_open == 1 ? NGX_OK : NGX_HTTP_FORBIDDEN;
 +    fail_mode_hold_verdict = fail_mode_verdict;
++    npm_phase = "none";
++    npm_elapsed_msec = 0;
++    npm_timeout_msec = 0;
 +}
 +
 +/// One line per request in its error log, so that a refused upload is not mistaken for a detected attack
@@ -58,24 +61,53 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
 +{
 +    static ngx_atomic_uint_t connection;
 +    static ngx_uint_t number;
++    const char *phase = npm_phase;
++    long elapsed = npm_elapsed_msec;
++    long timeout = npm_timeout_msec;
++    size_t length;
++    ngx_http_cp_session_data *session_data_p;
 +
 +    if (request->connection->number == connection && request->connection->requests == number) return;
 +    connection = request->connection->number;
 +    number = request->connection->requests;
++    // "ngx_http_cp_res_header_filter_thread" is the res_header_filter phase
++    if (ngx_strncmp(phase, "ngx_http_cp_", 12) == 0) phase += 12;
++    length = ngx_strlen(phase);
++    if (length > 7 && ngx_strcmp(phase + length - 7, "_thread") == 0) length -= 7;
++
++    // The budget for all of a request's or response's inspection, not for one step
++    session_data_p = recover_cp_session_data(request);
++    if (ngx_strcmp(reason, "processing-timeout") == 0 && session_data_p != NULL) {
++        if (session_data_p->req_proccesing_time >= (double)req_max_proccessing_ms_time * 1000) {
++            phase = "request_total";
++            elapsed = session_data_p->req_proccesing_time / 1000;
++            timeout = req_max_proccessing_ms_time;
++        } else {
++            phase = "response_total";
++            elapsed = session_data_p->res_proccesing_time / 1000;
++            timeout = res_max_proccessing_ms_time;
++        }
++        length = ngx_strlen(phase);
++    }
++
 +    ngx_log_error(
 +        NGX_LOG_WARN,
 +        request->connection->log,
 +        0,
-+        "npm-inspection-failure reason=%s action=%s",
++        "npm-inspection-failure reason=%s action=%s phase=%*s elapsed_ms=%l timeout_ms=%l",
 +        reason,
-+        fail_mode_verdict == NGX_OK ? "allowed" : "blocked"
++        fail_mode_verdict == NGX_OK ? "allowed" : "blocked",
++        length,
++        phase,
++        elapsed,
++        timeout
 +    );
 +}
 +
  ngx_int_t
  ngx_http_cp_hold_verdict(struct ngx_http_cp_event_thread_ctx_t *ctx)
  {
-@@ -464,6 +505,7 @@
+@@ -464,6 +537,7 @@
  
      if (final_res != NGX_OK) {
          write_dbg(DBG_LEVEL_DEBUG, "Handling Failure with fail %s mode", fail_mode_verdict == NGX_OK ? "open" : "close");
@@ -83,7 +115,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
          return fail_mode_verdict;
      }
-@@ -475,6 +517,7 @@
+@@ -475,6 +549,7 @@
      }
  
      if (ngx_http_cp_header_modifier(&(request->headers_in.headers), modifications, request, 0) != NGX_OK) {
@@ -91,7 +123,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
          return fail_mode_verdict;
      }
-@@ -554,9 +597,11 @@
+@@ -554,9 +629,11 @@
  
      set_current_session_id(0);
      reset_dbg_ctx();
@@ -103,7 +135,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          updateMetricField(TRANSPARENTS_COUNT, 1);
          return fail_mode_verdict == NGX_OK ? NGX_DECLINED : NGX_ERROR;
      }
-@@ -593,50 +638,51 @@
+@@ -593,50 +670,51 @@
      }
  
      if (!get_already_registered() || !isIpcReady()) {
@@ -181,7 +213,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          session_data_p->verdict = fail_mode_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
          write_dbg(
              DBG_LEVEL_DEBUG,
-@@ -672,6 +718,7 @@
+@@ -672,6 +750,7 @@
              session_data_p->verdict == TRAFFIC_VERDICT_ACCEPT ? "accept" : "drop"
          );
          updateMetricField(REQ_HEADER_THREAD_TIMEOUT, 1);
@@ -189,7 +221,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
  
          return fail_mode_verdict == NGX_OK ? NGX_DECLINED : fail_mode_verdict;
      }
-@@ -687,6 +734,7 @@
+@@ -687,6 +766,7 @@
          if (!res) {
              session_data_p->verdict = fail_mode_hold_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
              updateMetricField(HOLD_THREAD_TIMEOUT, 1);
@@ -197,7 +229,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              return fail_mode_hold_verdict == NGX_OK ? NGX_DECLINED : fail_mode_hold_verdict;
          }
      }
-@@ -727,6 +775,7 @@
+@@ -727,6 +807,7 @@
      struct timespec hook_time_begin;
  
      if (session_data_p == NULL) return ngx_http_next_request_body_filter(request, request_body_chain);
@@ -205,7 +237,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
  
      write_dbg(DBG_LEVEL_DEBUG, "Request body received [SYNC]");
  
-@@ -738,6 +787,7 @@
+@@ -738,6 +819,7 @@
      set_current_session_id(0);
  
      if (!isIpcReady()) {
@@ -213,7 +245,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          write_dbg(
              DBG_LEVEL_TRACE,
              "IPC is uninitialized. Skipping inspection of current request. Session id: %d",
-@@ -753,6 +803,7 @@
+@@ -753,6 +835,7 @@
      write_dbg(DBG_LEVEL_DEBUG, "Request body filter handling session ID: %d", session_data_p->session_id);
  
      if (is_in_transparent_mode()) {
@@ -221,7 +253,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          session_data_p->verdict = fail_mode_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
          if (fail_mode_verdict == NGX_OK) {
              return ngx_http_next_request_body_filter(request, request_body_chain);
-@@ -780,6 +831,7 @@
+@@ -780,6 +863,7 @@
      }
  
      if (was_transaction_timedout(session_data_p)) {
@@ -229,7 +261,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          if (session_data_p->verdict == TRAFFIC_VERDICT_DROP) {
              return NGX_HTTP_FORBIDDEN;
          }
-@@ -818,6 +870,7 @@
+@@ -818,6 +902,7 @@
                  session_data_p->verdict == TRAFFIC_VERDICT_ACCEPT ? "accept" : "drop"
              );
              updateMetricField(REQ_BODY_THREAD_TIMEOUT, 1);
@@ -237,7 +269,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              updateMetricField(AVERAGE_REQ_BODY_SIZE_UPON_TIMEOUT, session_data_p->processed_req_body_size);
              updateMetricField(MAX_REQ_BODY_SIZE_UPON_TIMEOUT, session_data_p->processed_req_body_size);
              updateMetricField(MIN_REQ_BODY_SIZE_UPON_TIMEOUT, session_data_p->processed_req_body_size);
-@@ -837,6 +890,7 @@
+@@ -837,6 +922,7 @@
              if (!res) {
                  session_data_p->verdict = fail_mode_hold_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
                  updateMetricField(HOLD_THREAD_TIMEOUT, 1);
@@ -245,7 +277,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  return fail_mode_hold_verdict == NGX_OK ? ngx_http_next_request_body_filter(request, request_body_chain) : NGX_HTTP_FORBIDDEN;
              }
          }
-@@ -858,6 +912,7 @@
+@@ -858,6 +944,7 @@
                      session_data_p->verdict == TRAFFIC_VERDICT_ACCEPT ? "accept" : "drop"
                  );
                  updateMetricField(REQ_BODY_THREAD_TIMEOUT, 1);
@@ -253,7 +285,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  return fail_mode_verdict == NGX_OK ? ngx_http_next_request_body_filter(request, request_body_chain) : NGX_HTTP_FORBIDDEN;
              }
  
-@@ -877,6 +932,7 @@
+@@ -877,6 +964,7 @@
                  if (!res) {
                      write_dbg(DBG_LEVEL_DEBUG, "ngx_http_cp_hold_verdict failed");
                      updateMetricField(HOLD_THREAD_TIMEOUT, 1);
@@ -261,7 +293,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                      return fail_mode_hold_verdict == NGX_OK ? ngx_http_next_request_body_filter(request, request_body_chain) : NGX_HTTP_FORBIDDEN;
                  }
              }
-@@ -899,6 +955,7 @@
+@@ -899,6 +987,7 @@
              return ctx.res == NGX_OK ? NGX_DECLINED : ctx.res;
          }
          if (was_transaction_timedout(session_data_p)) {
@@ -269,7 +301,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              session_data_p->verdict = fail_mode_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
              return ngx_http_next_request_body_filter(request, request_body_chain);
          }
-@@ -925,6 +982,7 @@
+@@ -925,6 +1014,7 @@
  
      if (final_res != NGX_OK) {
          write_dbg(DBG_LEVEL_DEBUG, "Handling Failure with fail %s mode", fail_mode_verdict == NGX_OK ? "open" : "close");
@@ -277,7 +309,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
          if (fail_mode_verdict == NGX_OK) {
              return ngx_http_next_request_body_filter(request, request_body_chain);
-@@ -941,6 +999,7 @@
+@@ -941,6 +1031,7 @@
              0
          ) != NGX_OK) {
              write_dbg(DBG_LEVEL_WARNING, "Failed to modify request headers");
@@ -285,7 +317,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
              if (fail_mode_verdict == NGX_OK) {
                  return ngx_http_next_request_body_filter(request, request_body_chain);
-@@ -951,6 +1010,7 @@
+@@ -951,6 +1042,7 @@
          write_dbg(DBG_LEVEL_DEBUG, "Handling request body modification");
          if (ngx_http_cp_body_modifier(request_body_chain, ctx.modifications, request->pool) != NGX_OK) {
              write_dbg(DBG_LEVEL_WARNING, "Failed to modify request body");
@@ -293,7 +325,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
              if (fail_mode_verdict == NGX_OK) {
                  return ngx_http_next_request_body_filter(request, request_body_chain);
-@@ -1013,6 +1073,7 @@
+@@ -1013,6 +1105,7 @@
      session_data_p = recover_cp_session_data(request);
  
      if (remove_res_server_header) remove_server_header(request);
@@ -301,7 +333,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
  
      if (session_data_p == NULL) return ngx_http_next_response_header_filter(request);
  
-@@ -1033,6 +1094,7 @@
+@@ -1033,6 +1126,7 @@
      }
  
      if (!isIpcReady()) {
@@ -309,7 +341,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          write_dbg(
              DBG_LEVEL_TRACE,
              "IPC is uninitialized. Skipping inspection of current request. Session id: %d",
-@@ -1051,6 +1113,7 @@
+@@ -1051,6 +1145,7 @@
      }
  
      if (is_in_transparent_mode()) {
@@ -317,7 +349,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          session_data_p->verdict = fail_mode_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
          if (fail_mode_verdict == NGX_OK) {
              return ngx_http_next_response_header_filter(request);
-@@ -1064,6 +1127,7 @@
+@@ -1064,6 +1159,7 @@
      }
  
      if (was_transaction_timedout(session_data_p)) {
@@ -325,7 +357,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          if (session_data_p->verdict == TRAFFIC_VERDICT_DROP) {
              return NGX_ERROR;
          }
-@@ -1098,6 +1162,7 @@
+@@ -1098,6 +1194,7 @@
              session_data_p->verdict == TRAFFIC_VERDICT_ACCEPT ? "accept" : "drop"
          );
          updateMetricField(RES_HEADER_THREAD_TIMEOUT, 1);
@@ -333,7 +365,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
  
          if (fail_mode_verdict == NGX_OK) {
              return ngx_http_next_response_header_filter(request);
-@@ -1126,6 +1191,7 @@
+@@ -1126,6 +1223,7 @@
              "Handling Failure with fail %s mode",
              fail_mode_verdict == NGX_OK ? "open" : "close"
          );
@@ -341,7 +373,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
          if (fail_mode_verdict == NGX_OK) {
              return ngx_http_next_response_header_filter(request);
-@@ -1137,6 +1203,7 @@
+@@ -1137,6 +1235,7 @@
          write_dbg(DBG_LEVEL_DEBUG, "Handling response headers modification");
          if (ngx_http_cp_header_modifier(&(request->headers_out.headers), ctx.modifications, request, 1) != NGX_OK) {
              write_dbg(DBG_LEVEL_WARNING, "Failed to modify request headers");
@@ -349,7 +381,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
              if (fail_mode_verdict == NGX_OK) {
                  return ngx_http_next_response_header_filter(request);
-@@ -1170,6 +1237,7 @@
+@@ -1170,6 +1269,7 @@
  
      session_data_p = recover_cp_session_data(request);
      if (session_data_p == NULL) return ngx_http_next_response_body_filter(request, body_chain);
@@ -357,7 +389,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
  
      set_current_session_id(session_data_p->session_id);
      write_dbg(DBG_LEVEL_DEBUG, "Response body filter [%s] handling response ID: %d", filter_mode == ASYNC_FILTER ? "ASYNC" : "SYNC", session_data_p->session_id);
-@@ -1189,6 +1257,7 @@
+@@ -1189,6 +1289,7 @@
      }
  
      if (!isIpcReady()) {
@@ -365,7 +397,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          write_dbg(
              DBG_LEVEL_TRACE,
              "IPC is uninitialized. Skipping inspection of current request. Session id: %d",
-@@ -1290,6 +1359,7 @@
+@@ -1290,6 +1391,7 @@
                      "Failed to initialize original compressed body storage for session ID %d",
                      session_data_p->session_id
                  );
@@ -373,7 +405,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
                  fini_cp_session_data(session_data_p);
                  session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1306,6 +1376,7 @@
+@@ -1306,6 +1408,7 @@
          // Get or create decompression pool for temporary decompressed data
          if (session_data_p->response_data.decompression_pool == NULL) {
              if (request->pool == NULL || request->pool->log == NULL) {
@@ -381,7 +413,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
                  fini_cp_session_data(session_data_p);
                  session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1322,6 +1393,7 @@
+@@ -1322,6 +1425,7 @@
              session_data_p->response_data.decompression_pool = ngx_create_pool(actual_decomp_pool_size, request->pool->log);
              if (session_data_p->response_data.decompression_pool == NULL) {
                  write_dbg(DBG_LEVEL_WARNING, "Failed to create decompression pool for session ID %d", session_data_p->session_id);
@@ -389,7 +421,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
                  fini_cp_session_data(session_data_p);
                  session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1354,6 +1426,7 @@
+@@ -1354,6 +1458,7 @@
  
          if (compression_result != NGX_OK) {
              write_dbg(DBG_LEVEL_WARNING, "Failed to decompress response body");
@@ -397,7 +429,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
              fini_cp_session_data(session_data_p);
              session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1385,6 +1458,7 @@
+@@ -1385,6 +1490,7 @@
              ngx_reset_pool(session_data_p->response_data.recompression_pool);
          } else {
              if (request->pool == NULL || request->pool->log == NULL) {
@@ -405,7 +437,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
                  fini_cp_session_data(session_data_p);
                  session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1401,6 +1475,7 @@
+@@ -1401,6 +1507,7 @@
              session_data_p->response_data.recompression_pool = ngx_create_pool(actual_pool_size, request->pool->log);
              if (session_data_p->response_data.recompression_pool == NULL) {
                  write_dbg(DBG_LEVEL_WARNING, "Failed to create recompression pool for session ID %d", session_data_p->session_id);
@@ -413,7 +445,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
                  fini_cp_session_data(session_data_p);
                  session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1424,6 +1499,7 @@
+@@ -1424,6 +1531,7 @@
          if (compression_result != NGX_OK) {
              write_dbg(DBG_LEVEL_WARNING, "Failed to compress response body");
              // Failed to compress body.
@@ -421,7 +453,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
              fini_cp_session_data(session_data_p);
              session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1436,6 +1512,7 @@
+@@ -1436,6 +1544,7 @@
          ngx_chain_t *compressed_chain = body_chain;
          if (copy_compressed_to_original_buffers(original_nginx_chain, compressed_chain, request->pool) != NGX_OK) {
              write_dbg(DBG_LEVEL_WARNING, "Failed to copy compressed data back to original buffers");
@@ -429,7 +461,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
              fini_cp_session_data(session_data_p);
              session_data_p->response_data.response_data_status = NGX_ERROR;
-@@ -1456,6 +1533,7 @@
+@@ -1456,6 +1565,7 @@
      }
  
      if (was_transaction_timedout(session_data_p)) {
@@ -437,7 +469,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          // Session was timed out.
          if (session_data_p->verdict == TRAFFIC_VERDICT_DROP) {
              return ngx_http_filter_finalize_request(request, &ngx_http_cp_attachment_module, NGX_HTTP_FORBIDDEN);
-@@ -1466,6 +1544,7 @@
+@@ -1466,6 +1576,7 @@
      }
  
      if (is_in_transparent_mode()) {
@@ -445,7 +477,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          session_data_p->verdict = fail_mode_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
          fini_cp_session_data(session_data_p);
          if (fail_mode_verdict == NGX_OK) {
-@@ -1525,6 +1604,7 @@
+@@ -1525,6 +1636,7 @@
              );
  
              updateMetricField(RES_BODY_THREAD_TIMEOUT, 1);
@@ -453,7 +485,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              updateMetricField(AVERAGE_RES_BODY_SIZE_UPON_TIMEOUT, session_data_p->processed_res_body_size);
              updateMetricField(MAX_RES_BODY_SIZE_UPON_TIMEOUT, session_data_p->processed_res_body_size);
              updateMetricField(MIN_RES_BODY_SIZE_UPON_TIMEOUT, session_data_p->processed_res_body_size);
-@@ -1552,6 +1632,7 @@
+@@ -1552,6 +1664,7 @@
              return ngx_http_next_response_body_filter(request, body_chain);
          }
          if (was_transaction_timedout(session_data_p)) {
@@ -461,7 +493,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              session_data_p->verdict = fail_mode_verdict == NGX_OK ? TRAFFIC_VERDICT_ACCEPT : TRAFFIC_VERDICT_DROP;
              fini_cp_session_data(session_data_p);
              return ngx_http_next_response_body_filter(request, body_chain);
-@@ -1588,6 +1669,7 @@
+@@ -1588,6 +1701,7 @@
              "Handling Failure with fail %s mode",
              fail_mode_verdict == NGX_OK ? "open" : "close"
          );
@@ -469,7 +501,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
          handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
          if (fail_mode_verdict == NGX_OK) {
              return ngx_http_next_response_body_filter(request, body_chain);
-@@ -1606,6 +1688,7 @@
+@@ -1606,6 +1720,7 @@
          if (ngx_http_cp_body_modifier(body_chain, ctx.modifications, request->pool) != NGX_OK) {
              write_dbg(DBG_LEVEL_WARNING, "Failed to modify response body");
  
@@ -477,7 +509,7 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
              handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
              if (fail_mode_verdict == NGX_OK) {
                  return ngx_http_next_response_body_filter(request, body_chain);
-@@ -1655,6 +1738,7 @@
+@@ -1655,6 +1770,7 @@
                  request->pool
              );
              if (compression_result != NGX_OK) {
@@ -485,9 +517,50 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_hooks.c b/attachments/nginx/ngx_
                  handle_inspection_failure(inspection_failure_weight, fail_mode_verdict, session_data_p);
                  session_data_p->response_data.response_data_status = NGX_ERROR;
                  fini_cp_session_data(session_data_p);
-diff -ruN a/attachments/nginx/ngx_module/ngx_cp_utils.c b/attachments/nginx/ngx_module/ngx_cp_utils.c
+diff -ruN a/attachments/nginx/ngx_module/ngx_cp_thread.c d/attachments/nginx/ngx_module/ngx_cp_thread.c
+--- a/attachments/nginx/ngx_module/ngx_cp_thread.c	2026-08-20 12:41:51.000000000 +0000
++++ d/attachments/nginx/ngx_module/ngx_cp_thread.c	2026-12-30 19:01:41.779968866 +0000
+@@ -26,6 +26,9 @@
+ #include <unistd.h>
+ 
+ static int success_count = 0;
++const char *npm_phase = "none";
++long npm_elapsed_msec = 0;
++long npm_timeout_msec = 0;
+ ///
+ /// @brief runs the provided routine with the arguments in a non thread and without a timeout.
+ /// @param[in, out] thread_func A pointer to the provided routine to run in a thread.
+@@ -86,7 +89,14 @@
+     ts.tv_sec += timeout_msecs / 1000 + tv_nsec / 1000000000;
+     ts.tv_nsec = tv_nsec % 1000000000;
+ 
++    struct timespec npm_begin, npm_end;
++    clock_gettime(CLOCK_MONOTONIC, &npm_begin);
+     status = pthread_timedjoin_np(thread, NULL, &ts);
++    clock_gettime(CLOCK_MONOTONIC, &npm_end);
++    npm_phase = func_name;
++    npm_timeout_msec = timeout_msecs;
++    npm_elapsed_msec =
++        (npm_end.tv_sec - npm_begin.tv_sec) * 1000 + (npm_end.tv_nsec - npm_begin.tv_nsec) / 1000000;
+ 
+     if (status != 0) {
+         /// Handling failed thread.
+diff -ruN a/attachments/nginx/ngx_module/ngx_cp_thread.h d/attachments/nginx/ngx_module/ngx_cp_thread.h
+--- a/attachments/nginx/ngx_module/ngx_cp_thread.h	2026-08-20 12:41:51.000000000 +0000
++++ d/attachments/nginx/ngx_module/ngx_cp_thread.h	2026-12-30 19:01:41.779104903 +0000
+@@ -35,4 +35,9 @@
+ ///
+ int ngx_cp_run_in_thread_timeout(CpThreadRoutine thread_func, void *arg, int timeout_msecs, char *);
+ 
++/// The last timed step, for the inspection failure log
++extern const char *npm_phase;
++extern long npm_elapsed_msec;
++extern long npm_timeout_msec;
++
+ #endif // __NGX_CP_THREAD_H__
+diff -ruN a/attachments/nginx/ngx_module/ngx_cp_utils.c d/attachments/nginx/ngx_module/ngx_cp_utils.c
 --- a/attachments/nginx/ngx_module/ngx_cp_utils.c	2026-08-20 12:41:51.000000000 +0000
-+++ b/attachments/nginx/ngx_module/ngx_cp_utils.c	2026-12-30 16:40:26.341958777 +0000
++++ d/attachments/nginx/ngx_module/ngx_cp_utils.c	2026-12-30 19:01:41.737944408 +0000
 @@ -92,8 +92,8 @@
  
  ngx_uint_t  current_config_version = 0;
@@ -499,9 +572,9 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_cp_utils.c b/attachments/nginx/ngx_
  ngx_int_t dbg_is_needed = 0; ///< Debug flag.
  ngx_int_t num_of_connection_attempts = 0; ///< Maximum number of attempted connections.
  ngx_uint_t fail_open_timeout = 50; ///< Fail open timeout in milliseconds.
-diff -ruN a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
+diff -ruN a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c d/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c
 --- a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c	2026-08-20 12:41:51.000000000 +0000
-+++ b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c	2026-12-30 17:14:40.549376652 +0000
++++ d/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c	2026-12-30 19:01:41.738215805 +0000
 @@ -137,6 +137,14 @@
          offsetof(ngx_cp_attachment_conf_t, waf_tag),
          NULL
@@ -555,9 +628,9 @@ diff -ruN a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.c b/attac
      write_dbg(DBG_LEVEL_INFO, "entering fini worker. is_timer_active=%d, ngx_exiting=%d", is_timer_active, ngx_exiting);
  
      // only worker number 0 (always exists since it is worker number 1 is allowed to create
-diff -ruN a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.h b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.h
+diff -ruN a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.h d/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.h
 --- a/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.h	2026-08-20 12:41:51.000000000 +0000
-+++ b/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.h	2026-12-30 16:40:26.391908562 +0000
++++ d/attachments/nginx/ngx_module/ngx_http_cp_attachment_module.h	2026-12-30 19:01:41.738245445 +0000
 @@ -33,6 +33,7 @@
      ngx_uint_t current_loc_config_version; ///< NGINX configuration version.
      ngx_str_t waf_tag; ///< WAF tag value for the location block.

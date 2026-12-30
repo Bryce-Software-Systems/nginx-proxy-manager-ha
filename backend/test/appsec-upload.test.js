@@ -15,7 +15,10 @@ test("the agent is given bounded time to inspect large and slow uploads", () => 
 	const within = (name, low, high) => assert.ok(value(name) >= low && value(name) <= high, name);
 	within("reqProccessingTimeout", 300000, 600000);
 	within("transactionEntryTimeoutMinutes", 30, 60);
-	within("reqBodyThreadTimeout", 1000, 1000);
+	for (const phase of ["reqHeader", "reqBody", "resHeader", "resBody", "wait"])
+		within(`${phase}ThreadTimeout`, 1000, 1000);
+	// The agent's acknowledgement is waited for 50 ms per retry
+	within("minRetriesForVerdict", 20, 20);
 });
 
 // Against a running HA instance with a Docker registry (registry:2) behind an inspected proxy host:
