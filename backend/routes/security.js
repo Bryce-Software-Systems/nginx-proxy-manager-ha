@@ -77,6 +77,19 @@ route("/model/activate").post(
 
 route("/status").get(handle((_, access) => internalSecurity.status(access)));
 
+route("/statistics").get(
+	handle(async (req, access) => {
+		const { window = "24h" } = await validator(
+			{
+				additionalProperties: false,
+				properties: { window: { type: "string", enum: ["24h", "7d", "30d"] } },
+			},
+			{ ...req.query },
+		);
+		return internalSecurity.statistics(access, window);
+	}),
+);
+
 route("/events").get(
 	handle(async (req, access) => {
 		const filter = await validator(

@@ -107,6 +107,11 @@
 				"$ref": "./paths/security/status/get.json"
 			}
 		},
+		"/security/statistics": {
+			"get": {
+				"$ref": "./paths/security/statistics/get.json"
+			}
+		},
 		"/security/events": {
 			"get": {
 				"$ref": "./paths/security/events/get.json"

@@ -785,6 +785,9 @@
 	"security.blocked": {
 		"defaultMessage": "Bloqueados (24h)"
 	},
+	"security.blocked-requests": {
+		"defaultMessage": "Requisições bloqueadas"
+	},
 	"security.bypassed": {
 		"defaultMessage": "A inspeção está indisponível nesta instância. Os hosts definidos para liberar em caso de falha não estão protegidos no momento."
 	},
@@ -802,6 +805,9 @@
 	},
 	"security.confidence": {
 		"defaultMessage": "Confiança mínima"
+	},
+	"security.confidence-levels": {
+		"defaultMessage": "Detecções por confiança (baixa / média / alta)"
 	},
 	"security.confidence.critical": {
 		"defaultMessage": "Crítica (menos falsos positivos)"
@@ -833,6 +839,12 @@
 	"security.count": {
 		"defaultMessage": "Quantidade"
 	},
+	"security.coverage": {
+		"defaultMessage": "Coletado por"
+	},
+	"security.coverage.replica": {
+		"defaultMessage": "{name}: {hours} h"
+	},
 	"security.custom-policies": {
 		"defaultMessage": "Políticas personalizadas"
 	},
@@ -862,6 +874,9 @@
 	},
 	"security.effective-mode": {
 		"defaultMessage": "Modo de aplicação efetivo: {mode}"
+	},
+	"security.event-confidence": {
+		"defaultMessage": "Confiança"
 	},
 	"security.events": {
 		"defaultMessage": "Eventos de segurança"
@@ -914,6 +929,9 @@
 	"security.failures.blocked": {
 		"defaultMessage": "Recusadas: não inspecionadas (24h)"
 	},
+	"security.failures.refused-allowed": {
+		"defaultMessage": "Falhas de inspeção (recusadas / permitidas)"
+	},
 	"security.frame-options": {
 		"defaultMessage": "X-Frame-Options"
 	},
@@ -940,6 +958,60 @@
 	},
 	"security.ip-deny": {
 		"defaultMessage": "Bloquear estes endereços"
+	},
+	"security.learning": {
+		"defaultMessage": "Aprendizado e prontidão de proteção"
+	},
+	"security.learning.computed": {
+		"defaultMessage": "Calculado em"
+	},
+	"security.learning.elapsed": {
+		"defaultMessage": "Tempo de aprendizado"
+	},
+	"security.learning.error": {
+		"defaultMessage": "O último cálculo de aprendizado teve um problema: {error}"
+	},
+	"security.learning.legitimate": {
+		"defaultMessage": "Requisições legítimas"
+	},
+	"security.learning.level": {
+		"defaultMessage": "Nível de aprendizado"
+	},
+	"security.learning.malicious": {
+		"defaultMessage": "Requisições maliciosas"
+	},
+	"security.learning.next": {
+		"defaultMessage": "Próximo nível"
+	},
+	"security.learning.recommendation": {
+		"defaultMessage": "Recomendação do open-appsec"
+	},
+	"security.learning.requests": {
+		"defaultMessage": "Requisições usadas no aprendizado"
+	},
+	"security.learning.responses": {
+		"defaultMessage": "Respostas (2xx / 4xx / 5xx)"
+	},
+	"security.learning.sources": {
+		"defaultMessage": "Origens únicas"
+	},
+	"security.learning.stale": {
+		"defaultMessage": "Desatualizado"
+	},
+	"security.learning.switch": {
+		"defaultMessage": "Considere bloquear"
+	},
+	"security.learning.threats": {
+		"defaultMessage": "Níveis de ameaça (info / baixo / médio / alto)"
+	},
+	"security.learning.unconfigured": {
+		"defaultMessage": "Níveis de aprendizado e recomendações são desconhecidos: nenhum banco de ajuste está configurado (NPM_APPSEC_TUNING_DB)."
+	},
+	"security.learning.urls": {
+		"defaultMessage": "URLs únicas"
+	},
+	"security.learning.why": {
+		"defaultMessage": "Motivo"
 	},
 	"security.max-body": {
 		"defaultMessage": "Tamanho máximo da requisição (MB)"
@@ -1079,8 +1151,26 @@
 	"security.request": {
 		"defaultMessage": "Requisição"
 	},
+	"security.requests": {
+		"defaultMessage": "Requisições inspecionadas"
+	},
 	"security.retention": {
 		"defaultMessage": "Manter eventos por (dias)"
+	},
+	"security.review": {
+		"defaultMessage": "Revisão de falsos positivos"
+	},
+	"security.review.counts": {
+		"defaultMessage": "{events} eventos, {sources} origens, {urls} URLs"
+	},
+	"security.review.help": {
+		"defaultMessage": "Padrões que o open-appsec sugere verificar. Se for tráfego legítimo, adicione uma exceção na aba Segurança do host."
+	},
+	"security.review.none": {
+		"defaultMessage": "O open-appsec não tem sugestões para revisar."
+	},
+	"security.review.open-host": {
+		"defaultMessage": "Abrir configurações do host"
 	},
 	"security.revision": {
 		"defaultMessage": "Revisão"
@@ -1100,6 +1190,9 @@
 	"security.state": {
 		"defaultMessage": "Estado"
 	},
+	"security.threat-percent": {
+		"defaultMessage": "Ameaças detectadas"
+	},
 	"security.time": {
 		"defaultMessage": "Hora"
 	},
@@ -1108,6 +1201,9 @@
 	},
 	"security.unhealthy": {
 		"defaultMessage": "Com problema"
+	},
+	"security.unknown": {
+		"defaultMessage": "Desconhecido"
 	},
 	"security.verify-backend": {
 		"defaultMessage": "Verificar o certificado TLS do backend"
@@ -1120,6 +1216,15 @@
 	},
 	"security.waf.unavailable": {
 		"defaultMessage": "O firewall de aplicação web não está habilitado nesta instalação."
+	},
+	"security.window.24h": {
+		"defaultMessage": "24 horas"
+	},
+	"security.window.30d": {
+		"defaultMessage": "30 dias"
+	},
+	"security.window.7d": {
+		"defaultMessage": "7 dias"
 	},
 	"security.zero-unlimited": {
 		"defaultMessage": "0 significa sem limite."

@@ -785,6 +785,9 @@
 	"security.blocked": {
 		"defaultMessage": "Blokeeritud (24 h)"
 	},
+	"security.blocked-requests": {
+		"defaultMessage": "Blokeeritud päringud"
+	},
 	"security.bypassed": {
 		"defaultMessage": "Selles eksemplaris pole kontroll saadaval. Tõrke korral läbilaskvaks seatud hostid on praegu kaitseta."
 	},
@@ -802,6 +805,9 @@
 	},
 	"security.confidence": {
 		"defaultMessage": "Minimaalne kindlus"
+	},
+	"security.confidence-levels": {
+		"defaultMessage": "Tuvastused kindluse järgi (madal / keskmine / kõrge)"
 	},
 	"security.confidence.critical": {
 		"defaultMessage": "Kriitiline (vähim valehäireid)"
@@ -833,6 +839,12 @@
 	"security.count": {
 		"defaultMessage": "Arv"
 	},
+	"security.coverage": {
+		"defaultMessage": "Andmeid kogunud"
+	},
+	"security.coverage.replica": {
+		"defaultMessage": "{name}: {hours} tundi"
+	},
 	"security.custom-policies": {
 		"defaultMessage": "Kohandatud poliitikad"
 	},
@@ -862,6 +874,9 @@
 	},
 	"security.effective-mode": {
 		"defaultMessage": "Kehtiv jõustamisrežiim: {mode}"
+	},
+	"security.event-confidence": {
+		"defaultMessage": "Kindlus"
 	},
 	"security.events": {
 		"defaultMessage": "Turvasündmused"
@@ -914,6 +929,9 @@
 	"security.failures.blocked": {
 		"defaultMessage": "Keelatud: kontrollimata (24 h)"
 	},
+	"security.failures.refused-allowed": {
+		"defaultMessage": "Kontrolli tõrked (keeldutud / lubatud)"
+	},
 	"security.frame-options": {
 		"defaultMessage": "Päis X-Frame-Options"
 	},
@@ -940,6 +958,60 @@
 	},
 	"security.ip-deny": {
 		"defaultMessage": "Blokeeri need aadressid"
+	},
+	"security.learning": {
+		"defaultMessage": "Õppimine ja kaitsevalmidus"
+	},
+	"security.learning.computed": {
+		"defaultMessage": "Arvutatud"
+	},
+	"security.learning.elapsed": {
+		"defaultMessage": "Õppimise aeg"
+	},
+	"security.learning.error": {
+		"defaultMessage": "Viimasel õppimise arvutusel oli probleem: {error}"
+	},
+	"security.learning.legitimate": {
+		"defaultMessage": "Õiguspärased päringud"
+	},
+	"security.learning.level": {
+		"defaultMessage": "Õppimise tase"
+	},
+	"security.learning.malicious": {
+		"defaultMessage": "Pahatahtlikud päringud"
+	},
+	"security.learning.next": {
+		"defaultMessage": "Järgmine tase"
+	},
+	"security.learning.recommendation": {
+		"defaultMessage": "open-appseci soovitus"
+	},
+	"security.learning.requests": {
+		"defaultMessage": "Õppimiseks kasutatud päringud"
+	},
+	"security.learning.responses": {
+		"defaultMessage": "Vastused (2xx / 4xx / 5xx)"
+	},
+	"security.learning.sources": {
+		"defaultMessage": "Unikaalsed allikad"
+	},
+	"security.learning.stale": {
+		"defaultMessage": "Aegunud"
+	},
+	"security.learning.switch": {
+		"defaultMessage": "Kaalu blokeerimist"
+	},
+	"security.learning.threats": {
+		"defaultMessage": "Ohutasemed (teave / madal / keskmine / kõrge)"
+	},
+	"security.learning.unconfigured": {
+		"defaultMessage": "Õppimise tasemed ja soovitused on teadmata: häälestuse andmebaasi pole seadistatud (NPM_APPSEC_TUNING_DB)."
+	},
+	"security.learning.urls": {
+		"defaultMessage": "Unikaalsed URL-id"
+	},
+	"security.learning.why": {
+		"defaultMessage": "Miks"
 	},
 	"security.max-body": {
 		"defaultMessage": "Päringu maksimaalne suurus (MB)"
@@ -1079,8 +1151,26 @@
 	"security.request": {
 		"defaultMessage": "Päring"
 	},
+	"security.requests": {
+		"defaultMessage": "Kontrollitud päringud"
+	},
 	"security.retention": {
 		"defaultMessage": "Säilita sündmusi (päevades)"
+	},
+	"security.review": {
+		"defaultMessage": "Valepositiivsete ülevaatus"
+	},
+	"security.review.counts": {
+		"defaultMessage": "{events} sündmust, {sources} allikat, {urls} URL-i"
+	},
+	"security.review.help": {
+		"defaultMessage": "Mustrid, mida open-appsec soovitab kontrollida. Kui tegu on õiguspärase liiklusega, lisa hosti turvalisuse vahelehel erand."
+	},
+	"security.review.none": {
+		"defaultMessage": "open-appsecil pole ülevaatamiseks soovitusi."
+	},
+	"security.review.open-host": {
+		"defaultMessage": "Ava hosti seaded"
 	},
 	"security.revision": {
 		"defaultMessage": "Redaktsioon"
@@ -1100,6 +1190,9 @@
 	"security.state": {
 		"defaultMessage": "Olek"
 	},
+	"security.threat-percent": {
+		"defaultMessage": "Tuvastatud ohud"
+	},
 	"security.time": {
 		"defaultMessage": "Aeg"
 	},
@@ -1108,6 +1201,9 @@
 	},
 	"security.unhealthy": {
 		"defaultMessage": "Rikkis"
+	},
+	"security.unknown": {
+		"defaultMessage": "Teadmata"
 	},
 	"security.verify-backend": {
 		"defaultMessage": "Kontrolli taustateenuse TLS-sertifikaati"
@@ -1120,6 +1216,15 @@
 	},
 	"security.waf.unavailable": {
 		"defaultMessage": "Veebirakenduse tulemüür pole selles paigalduses lubatud."
+	},
+	"security.window.24h": {
+		"defaultMessage": "24 tundi"
+	},
+	"security.window.30d": {
+		"defaultMessage": "30 päeva"
+	},
+	"security.window.7d": {
+		"defaultMessage": "7 päeva"
 	},
 	"security.zero-unlimited": {
 		"defaultMessage": "0 tähendab piiranguta."

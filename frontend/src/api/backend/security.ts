@@ -77,6 +77,72 @@ export interface SecurityStatus {
 	}[];
 }
 
+export type SecurityWindow = "24h" | "7d" | "30d";
+
+// null: nothing reported it
+export interface SecurityFigures {
+	requests: number | null;
+	threats: { info: number; low: number; medium: number; high: number } | null;
+	threatPercent: number | null;
+	blocked: number | null;
+	responses: { ok: number; clientError: number; serverError: number } | null;
+	confidence: { low: number; medium: number; high: number } | null;
+	failuresBlocked: number | null;
+	failuresAllowed: number | null;
+}
+
+export interface SecurityLearning {
+	statistics: {
+		status: string | null;
+		learningLevel: string | null;
+		nextLevel: string | null;
+		recommendation: string | null;
+		recommendationDetail: string | null;
+		elapsed: string | null;
+		totalRequests: number | null;
+		criticalRequests: number | null;
+		highRequests: number | null;
+		legitimateRequests: number | null;
+		maliciousRequests: number | null;
+		uniqueSources: number | null;
+		uniqueUrls: number | null;
+	};
+	suggestions: {
+		type: string;
+		title: string;
+		severity: string;
+		attackTypes: string[];
+		events: number;
+		sources: number;
+		urls: number;
+	}[];
+	computedAt: string;
+	stale: boolean;
+}
+
+export interface SecurityApplication extends SecurityFigures {
+	hostId: number;
+	domain: string;
+	protected: boolean;
+	mode: string;
+	learning: SecurityLearning | null;
+	switchToPrevent: boolean;
+}
+
+export interface SecurityStatistics {
+	appsec: boolean;
+	window: SecurityWindow;
+	replicas: { name: string; hours: number; since: string }[];
+	learningConfigured: boolean;
+	learningRun: { completedAt: string | null; error: string };
+	totals: SecurityFigures;
+	apps: SecurityApplication[];
+}
+
+export async function getSecurityStatistics(window: SecurityWindow): Promise<SecurityStatistics> {
+	return await api.get({ url: "/security/statistics", params: { window } });
+}
+
 export interface SecurityEvent {
 	id: number;
 	time: string;
@@ -85,6 +151,7 @@ export interface SecurityEvent {
 	action: string;
 	incident: string;
 	severity: string;
+	confidence: string;
 	sourceIp: string;
 	method: string;
 	path: string;

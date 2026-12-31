@@ -53,10 +53,79 @@ independently of the policy.
 | --- | --- |
 | Policies, exceptions, per-host settings, base policy | Encrypted configuration snapshot in PostgreSQL, same revision as the Nginx configuration |
 | Learning data | Encrypted objects in `npm_ha.appsec_object`, through a loopback adapter for the upstream smartsync service |
+| Traffic statistics and learning results | `npm_ha.traffic` (31 days) and `npm_ha.learning`, and the optional [tuning database](#learning-statistics-and-readiness) |
 | Security events | `npm_ha.security_event`, aggregated, pruned after the retention period |
 | Compiled policy, caches, agent installation and identity, logs | tmpfs, rebuilt at every start. The vendor cloud issues a new anonymous identity each time |
 | Threat intelligence | Basic model in the pinned agent image; updated by changing the digest |
 | Uploaded ML models, the selected one and each instance's state | `npm_ha.model*`. Model files are encrypted with the state key, separately from the configuration snapshot |
+
+## Learning statistics and readiness
+
+The Security page shows, per domain of each proxy host and in total, for the last 24 hours, 7 days or 30 days: inspected
+requests, threat percentages, blocked requests, detections by confidence, and inspection failures (refused or allowed),
+which are never counted as attacks. All replicas write to the same tables, so the figures cover all of them.
+
+| Figure | Source |
+| --- | --- |
+| Inspected requests | The agent's own counter, which it reports every ten minutes |
+| Threat percentages, blocked requests, response classes | Unknown: what a live agent reported did not match its traffic |
+| Detections by confidence | The agent's security events |
+| Inspection failures | The attachment's lines in the hosts' error logs |
+| Learning level, recommendation, tuning suggestions | open-appsec's tuning service, over the last 7 days of data |
+
+Anything that was not reported shows as **Unknown**, not zero. Nothing here computes a learning score: the level and
+the recommendation are open-appsec's text, and "Consider Prevent" appears only for a protected host in detect mode whose
+current recommendation is to prevent. A result older than an hour is marked out of date. Nothing changes a host's mode.
+
+**False-positive review** lists the tuning service's undecided suggestions. If one is legitimate traffic, add an
+exception on the host's Security tab. Marking suggestions benign or malicious is not offered, and suggestions about
+parameter *values* do not appear, because values are not stored.
+
+### Turning on learning levels
+
+Without this, traffic statistics still work and learning levels and recommendations are Unknown.
+
+1. On the database writer, give it a role and a database of its own:
+
+   ```sql
+   CREATE ROLE npm_tuning LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '...';
+   CREATE DATABASE npm_appsec OWNER npm_tuning;
+   REVOKE CONNECT ON DATABASE npm_appsec FROM PUBLIC;
+   ```
+
+   Make sure `npm_tuning` cannot connect to the main database (`REVOKE CONNECT ON DATABASE npm FROM PUBLIC;` and grant
+   it to the roles that need it).
+2. If PgBouncer is in front of it, add the database there with `pool_mode=session`, and the role to its user list.
+3. Create the Swarm secret `npm_tuning_password` and redeploy with the overlay:
+   `docker stack deploy -c docker/ha/stack.yml -c docker/ha/stack.tuning.yml npm` (Compose: `compose.tuning.yml`).
+   It uses the same host and TLS settings as the main database. `NPM_APPSEC_TUNING_DB` and `NPM_APPSEC_TUNING_USER`
+   override the names above. A role that is a superuser or can create roles or databases is refused.
+
+Include it in backups if you want to keep the history. It holds, unencrypted, what learning is computed from: times,
+domains, URL paths without query strings, parameter names, source addresses, attack types and counts. No parameter
+values, headers, cookies or bodies. Data older than 35 days is deleted.
+
+### How the tuning service is contained
+
+The service (`smartsync-tuning`, the official image's binary) is part of this image. Its API has no authentication and
+returns its own configuration, and it always listens on every interface. Therefore:
+
+- it is started through `loopback-only`, which rewrites each address it listens on to loopback before the kernel sees
+  it, so no other container or network client can reach it. If the container may not trace its own child (`ptrace`,
+  allowed by Docker's default profile), the service does not start and learning levels stay Unknown;
+- it runs only while one replica computes, at most once every ten minutes;
+- it gets a one-time token instead of the database password, valid only on a loopback relay that exists for that run,
+  whose sessions are read-only;
+- the database role owns only the tuning database;
+- it can write only its per-application summaries to learning storage.
+
+Processes inside the same container can still reach it, as they can the agent's other services.
+
+### Not tested
+
+A live agent in one instance, with PostgreSQL through PgBouncer, reported requests and detections and reached a learning
+level. It has not been run on a Swarm or with database TLS: after deploying, confirm that the request totals rise about
+ten minutes after traffic starts and that a learning level appears.
 
 ## Machine learning model
 

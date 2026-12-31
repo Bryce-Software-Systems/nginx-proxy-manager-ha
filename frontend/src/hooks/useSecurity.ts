@@ -6,13 +6,16 @@ import {
 	getSecurity,
 	getSecurityEvents,
 	getSecurityModel,
+	getSecurityStatistics,
 	getSecurityStatus,
 	type HostSecurity,
 	type HostSecuritySettings,
 	type SecurityEvent,
 	type SecurityGlobal,
 	type SecurityModelStatus,
+	type SecurityStatistics,
 	type SecurityStatus,
+	type SecurityWindow,
 	updateSecurity,
 	uploadSecurityModel,
 } from "src/api/backend";
@@ -55,6 +58,13 @@ const useSecurityEvents = () =>
 		queryKey: ["security-events"],
 		queryFn: getSecurityEvents,
 		refetchInterval: 10000,
+	});
+
+const useSecurityStatistics = (window: SecurityWindow) =>
+	useQuery<SecurityStatistics, Error>({
+		queryKey: ["security-statistics", window],
+		queryFn: () => getSecurityStatistics(window),
+		refetchInterval: 60000,
 	});
 
 const useSetSecurity = () => {
@@ -109,6 +119,7 @@ export {
 	useSecurity,
 	useSecurityEvents,
 	useSecurityModel,
+	useSecurityStatistics,
 	useSecurityStatus,
 	useSetSecurity,
 	useUploadSecurityModel,

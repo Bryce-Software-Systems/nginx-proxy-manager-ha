@@ -48,7 +48,11 @@ function forwardSync(req, res, port) {
 	req.pipe(upstream);
 }
 
-export function createStore({ query, syncPort = 8080, log = () => {} }) {
+// The agent posts its metrics to the host it is told the tuning service is at
+const metricPaths = new Set(["/api/v1/agents/events", "/api/v1/agents/events/bulk"]);
+
+// `writable` limits what may be stored, for clients that must not change learning data
+export function createStore({ query, syncPort = 8080, log = () => {}, onReport, writable = () => true }) {
 	return createServer(async (req, res) => {
 		const send = (status, body = "", type = "application/json; charset=UTF-8") => {
 			res.writeHead(status, { "content-type": type, "content-length": Buffer.byteLength(body) });
@@ -58,6 +62,10 @@ export function createStore({ query, syncPort = 8080, log = () => {} }) {
 			const [path, search = ""] = req.url.split(/\?(.*)/s);
 			if (path === "/api/sync") return forwardSync(req, res, syncPort);
 			if (!path.startsWith("/api/")) return send(404);
+			if (req.method === "POST" && onReport && metricPaths.has(path)) {
+				onReport(await readBody(req), String(req.headers["x-tenant-id"] ?? ""));
+				return send(200);
+			}
 
 			const params = new Map(
 				search.split("&").map((pair) => {
@@ -87,6 +95,7 @@ export function createStore({ query, syncPort = 8080, log = () => {} }) {
 				return rows.length ? send(200, openObject(key, rows[0].data)) : send(404);
 			}
 			if (req.method === "PUT") {
+				if (!writable(key)) return send(403);
 				const body = await readBody(req);
 				await query(
 					`INSERT INTO npm_ha.appsec_object (key, data) VALUES ($1, $2)

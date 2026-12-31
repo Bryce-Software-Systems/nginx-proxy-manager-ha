@@ -8,7 +8,7 @@ import db, { transactionScope } from "../db.js";
 import { global as logger } from "../logger.js";
 import errs from "./error.js";
 import { appsecEnabled } from "./ha.js";
-import { forgetNodes, heartbeat, pruneEvents } from "./ha-appsec.js";
+import { forgetNodes, heartbeat, pruneEvents, pruneTraffic } from "./ha-appsec.js";
 import { open, seal, unlock } from "./ha-crypto.js";
 import { capture, discard, point, stage, validate } from "./ha-files.js";
 import { createProbes } from "./ha-health.js";
@@ -329,6 +329,7 @@ export function reconcile(renew) {
 		if (Date.now() > pruneAt) {
 			pruneAt = Date.now() + 3600000;
 			await pruneEvents(db(), security.defaults.retention_days).catch(() => {});
+			await pruneTraffic(db()).catch(() => {});
 		}
 		if (!stopping) timer = setTimeout(poll, 2000);
 	}

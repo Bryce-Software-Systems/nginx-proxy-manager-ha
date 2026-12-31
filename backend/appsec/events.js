@@ -1,12 +1,12 @@
 // Turns the agent's JSON security events into small aggregated rows. Request contents are deliberately dropped:
 // matched samples, parameter values, headers, cookies and query strings can all carry credentials.
-const clip = (value, length) =>
+export const clip = (value, length) =>
 	String(value ?? "")
 		.replace(/[^\x20-\x7e]/g, "?")
 		.slice(0, length);
 
 // No query string, and path segments that look like tokens are masked
-const maskPath = (value) =>
+export const maskPath = (value) =>
 	clip(
 		String(value ?? "")
 			.split(/[?;#]/)[0]
@@ -14,7 +14,8 @@ const maskPath = (value) =>
 		200,
 	);
 
-export function parseEvent(line) {
+// The JSON of a Security event in an agent log line, or null
+export function readEvent(line) {
 	const start = line.indexOf('{"eventTime"');
 	if (start < 0 || !line.includes('"Security"')) return null;
 	let event;
@@ -23,8 +24,14 @@ export function parseEvent(line) {
 	} catch {
 		return null;
 	}
-	const data = event.eventData ?? {};
-	if (event.eventAudience !== "Security" || !data.securityAction) return null;
+	if (event.eventAudience !== "Security" || !event.eventData?.securityAction) return null;
+	return event;
+}
+
+export function parseEvent(line) {
+	const event = readEvent(line);
+	if (!event) return null;
+	const data = event.eventData;
 	return {
 		time: new Date(`${String(event.eventTime).replace(/Z?$/, "Z")}`),
 		// Clients such as Docker name the port in the Host header. Events are counted per domain.
@@ -32,6 +39,7 @@ export function parseEvent(line) {
 		action: clip(data.securityAction, 20),
 		incident: clip(data.waapIncidentType ?? data.incidentType ?? event.eventName, 80),
 		severity: clip(event.eventSeverity, 20),
+		confidence: clip(data.eventConfidence ?? event.eventConfidence, 20),
 		source_ip: clip(data.sourceIP, 64),
 		method: clip(data.httpMethod, 10),
 		path: maskPath(data.httpUriPath),
@@ -55,6 +63,7 @@ export function parseFailure(line) {
 		action: action === "blocked" ? "InspectionBlocked" : "InspectionAllowed",
 		incident: clip(`${reason}: ${phase}`, 80),
 		severity: "",
+		confidence: "",
 		source_ip: clip(client, 64),
 		method: clip(method, 10),
 		path: maskPath(uri),
@@ -62,7 +71,7 @@ export function parseFailure(line) {
 	};
 }
 
-const fields = ["host", "action", "incident", "severity", "source_ip", "method", "path", "matched"];
+const fields = ["host", "action", "incident", "severity", "confidence", "source_ip", "method", "path", "matched"];
 
 // Bounded buffer: identical events within one batch are counted, and a flood of distinct ones is cut off.
 export function createBuffer(limit = 1000) {

@@ -5,7 +5,7 @@ import { initializeState } from "./ha-files.js";
 
 const upstream = { directory: "migrations", tableName: "migrations" };
 const foundation = { directory: "ha-migrations", schemaName: "npm_ha", tableName: "history" };
-const version = 5;
+const version = 6;
 const filenames = ({ directory }) =>
 	readdirSync(new URL(`../${directory}/`, import.meta.url))
 		.filter((name) => name.endsWith(".js"))

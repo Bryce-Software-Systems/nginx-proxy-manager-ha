@@ -24,7 +24,7 @@ if [ -x /usr/sbin/cpnano ]; then
 fi
 for process in /proc/[0-9]*; do
 	case "$(tr '\0' ' ' 2>/dev/null <"$process/cmdline")" in
-	*cp-nano-* | *'./app '* | *appsec/agent.js*) [ "${process#/proc/}" = "$$" ] || kill -9 "${process#/proc/}" 2>/dev/null || true ;;
+	*cp-nano-* | *'./app '* | *smartsync-tuning/app* | *appsec/agent.js*) [ "${process#/proc/}" = "$$" ] || kill -9 "${process#/proc/}" 2>/dev/null || true ;;
 	esac
 done
 
@@ -50,7 +50,8 @@ done
 pids+=($!)
 
 # The agent only speaks port 80: Nginx serves 127.0.0.3:80 and hands it to the sidecar
-export SHARED_STORAGE_HOST=127.0.0.3 LEARNING_HOST=127.0.0.3 autoPolicyLoad=true nginxproxymanager=true
+# TUNING_HOST: the agent posts its traffic and threat counters there, to the sidecar
+export SHARED_STORAGE_HOST=127.0.0.3 LEARNING_HOST=127.0.0.3 TUNING_HOST=127.0.0.3 autoPolicyLoad=true nginxproxymanager=true
 "$installers/install-cp-nano-agent.sh" --install --container_mode --skip_registration --hybrid_mode
 # The agent's Redis cache is not installed: it is only used by rate limiting, which the policy validation rejects
 "$installers/install-cp-nano-service-http-transaction-handler.sh" --install

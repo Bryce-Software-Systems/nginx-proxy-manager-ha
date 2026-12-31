@@ -1,0 +1,13 @@
+# Overlay for open-appsec learning levels: a second database with a role of its own. See docs/src/ha/WAF.md.
+services:
+  npm:
+    environment:
+      NPM_APPSEC_TUNING_DB: "${NPM_APPSEC_TUNING_DB:-npm_appsec}"
+      NPM_APPSEC_TUNING_USER: "${NPM_APPSEC_TUNING_USER:-npm_tuning}"
+      NPM_APPSEC_TUNING_PASSWORD__FILE: /run/secrets/npm_tuning_password
+    secrets:
+      - npm_tuning_password
+
+secrets:
+  npm_tuning_password:
+    file: ./secrets/npm_tuning_password

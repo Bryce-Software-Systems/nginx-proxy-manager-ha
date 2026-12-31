@@ -69,3 +69,105 @@ export async function eventSummary(knex) {
 		.groupBy("host", "action");
 	return rows.map(({ host, action, total }) => ({ host, action, total: Number(total) }));
 }
+
+export const statisticsWindows = { "24h": 24, "7d": 168, "30d": 720 };
+// Older than this, a learning result no longer describes the application
+const staleSeconds = 3600;
+
+export const pruneTraffic = (knex) => knex("npm_ha.traffic").whereRaw("bucket < now() - interval '31 days'").delete();
+
+export async function trafficData(knex, window) {
+	const hours = statisticsWindows[window];
+	const since = () => knex("npm_ha.traffic").whereRaw("bucket > now() - make_interval(hours => ?)", [hours]);
+	const counters = await since()
+		.whereNot("metric", "collector")
+		.select("asset", "metric")
+		.sum({ total: "value" })
+		.groupBy("asset", "metric");
+	const replicas = await since()
+		.where({ metric: "collector" })
+		.select("node", knex.raw("count(distinct bucket)::int as hours"), knex.raw("min(bucket) as since"))
+		.groupBy("node")
+		.orderBy("node");
+	const learning = await knex("npm_ha.learning").select(
+		"*",
+		knex.raw("extract(epoch from now() - computed_at)::int as age"),
+	);
+	const run = await knex("npm_ha.learning_run").first("completed_at", "error");
+	return {
+		counters,
+		replicas: replicas.map((row) => ({ name: row.node, hours: row.hours, since: row.since.toISOString() })),
+		learning: learning.map((row) => ({
+			asset: row.asset,
+			statistics: row.statistics,
+			suggestions: row.suggestions,
+			computed_at: row.computed_at.toISOString(),
+			stale: row.age > staleSeconds,
+		})),
+		run: { completed_at: run?.completed_at?.toISOString() ?? null, error: run?.error ?? "" },
+	};
+}
+
+const confidenceLevels = ["low", "medium", "high"];
+
+// Figures for a set of counters. null means unknown: nothing reported it, which is not the same as none.
+export function summarise(counters, covered) {
+	const totals = new Map();
+	for (const { metric, total } of counters) totals.set(metric, (totals.get(metric) ?? 0) + Number(total));
+	const reported = totals.has("requests");
+	const get = (metric) => (reported ? (totals.get(metric) ?? 0) : null);
+	const collected = (metric) => (covered || totals.has(metric) ? (totals.get(metric) ?? 0) : null);
+	return {
+		requests: get("requests"),
+		// The agent also reports blocked, threat level and response class counters, but a live agent's values did not
+		// match its traffic (every request "blocked" in detect mode, no threats despite detections), so they are not shown
+		threats: null,
+		threat_percent: null,
+		blocked: null,
+		responses: null,
+		confidence: covered
+			? Object.fromEntries(confidenceLevels.map((level) => [level, totals.get(`confidence_${level}`) ?? 0]))
+			: null,
+		failures_blocked: collected("failures_blocked"),
+		failures_allowed: collected("failures_allowed"),
+	};
+}
+
+// One application per domain. `hosts` carry id, domain_names, protected and mode.
+export function applicationStatistics(data, hosts, { canary }) {
+	const covered = data.replicas.length > 0;
+	const counters = data.counters.filter((row) => row.asset !== canary);
+	const lower = (value) => value.toLowerCase();
+	return {
+		totals: summarise(counters, covered),
+		apps: hosts.flatMap((host) =>
+			host.domain_names.map((domain) => {
+				const learning = host.protected
+					? data.learning.find((row) => lower(row.asset) === lower(domain))
+					: undefined;
+				const ready = learning && !learning.stale ? learning.statistics : null;
+				return {
+					host_id: host.id,
+					domain,
+					protected: host.protected,
+					mode: host.mode,
+					...summarise(
+						counters.filter((row) => lower(row.asset) === lower(domain)),
+						covered && host.protected,
+					),
+					learning: learning
+						? {
+								statistics: learning.statistics,
+								suggestions: learning.suggestions,
+								computed_at: learning.computed_at,
+								stale: learning.stale,
+							}
+						: null,
+					// Only open-appsec's own recommendation decides this, never the absence of detections
+					switch_to_prevent:
+						host.protected && host.mode === "detect" && /^prevent /i.test(ready?.recommendation ?? ""),
+				};
+			}),
+		),
+	};
+}
