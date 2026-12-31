@@ -110,6 +110,9 @@ async function main() {
 	await until("a proxied request", 3, async () => (await request("/", "198.51.100.1")) === 200);
 	log("Agent enforces the policy in detect mode; sending traffic");
 
+	const baseline = (await api("GET", "/security/statistics?window=24h")).totals.requests ?? 0;
+	log("Inspected requests before the test traffic:", baseline);
+	const samples = [baseline];
 	let i = 0;
 	let stop = false;
 	const sender = (async () => {
@@ -123,7 +126,8 @@ async function main() {
 	let app;
 	let stats;
 	let reported = 0;
-	const end = Date.now() + 45 * 60000;
+	// 25 minutes from the moment the agent was healthy
+	const end = Date.now() + 25 * 60000;
 	while (Date.now() < end) {
 		await sleep(30000);
 		try {
@@ -134,7 +138,13 @@ async function main() {
 		}
 		app = stats.apps.find((item) => item.domain === domain);
 		const learnt = app?.learning?.statistics;
-		found.requests = stats.totals.requests > 0;
+		const count = stats.totals.requests ?? 0;
+		if (count !== samples.at(-1)) {
+			samples.push(count);
+			log("Inspected requests now", count, "after sending", sent.normal, "normal and", sent.malicious, "malicious");
+		}
+		// More than the attacks alone, so that normal requests are what raised it
+		found.requests = count > baseline + sent.malicious;
 		found.detections = Object.values(stats.totals.confidence ?? {}).some((count) => count > 0);
 		found.level = Boolean(learnt?.learning_level);
 		found.recommendation = Boolean(learnt?.recommendation);
@@ -162,7 +172,31 @@ async function main() {
 		const other = await api("GET", `/security/statistics?window=${window}`);
 		log(window, "requests", other.totals.requests);
 	}
-	const ok = Object.values(found).length === 4 && Object.values(found).every(Boolean) && detections.length > 0;
+	log("Inspected request samples", JSON.stringify(samples));
+
+	const { Client } = require("pg");
+	const db = new Client({ host: "pg", user: "postgres", database: "npm" });
+	await db.connect();
+	const rows = async (text) => (await db.query(text, [domain])).rows;
+	const stored = {
+		traffic: await rows(
+			"SELECT metric, sum(value)::int AS total FROM npm_ha.traffic WHERE asset = $1 GROUP BY 1 ORDER BY 1",
+		),
+		events: await rows(
+			"SELECT action, sum(count)::int AS total FROM npm_ha.security_event WHERE host = $1 GROUP BY 1",
+		),
+		learning: await rows(
+			`SELECT statistics->>'learning_level' AS level, statistics->>'recommendation' AS recommendation,
+			computed_at FROM npm_ha.learning WHERE asset = $1`,
+		),
+	};
+	await db.end();
+	log("Stored in PostgreSQL", JSON.stringify(stored));
+	found.persisted =
+		stored.traffic.some((row) => row.metric === "requests" && row.total > 0) &&
+		stored.events.length > 0 &&
+		Boolean(stored.learning[0]?.level && stored.learning[0]?.recommendation);
+	const ok = Object.values(found).length === 5 && Object.values(found).every(Boolean) && detections.length > 0;
 	log(ok ? "PASSED" : "FAILED");
 	process.exitCode = ok ? 0 : 1;
 }

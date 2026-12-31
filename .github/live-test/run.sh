@@ -13,6 +13,16 @@ cleanup() {
 	rm -rf -- "$work"
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# The first run was cancelled before it could clean up: remove exactly what it created, if it ran on this host
+old=npmlive-52872505004-1
+for name in "$old-npm" "$old-pg" "$old-pgb" "$old-backend" "$old-driver"; do
+	docker rm -f "$name" >/dev/null 2>&1 && echo "Removed leftover $name" || true
+done
+docker network rm "$old" >/dev/null 2>&1 && echo "Removed leftover network $old" || true
+docker image rm "localtest/$old:sha-ad9d7121405c8710842adc7edd50da89461ef1e9" "$old-pgbouncer" >/dev/null 2>&1 || true
+echo "Runner: $(hostname)"
 secret() { openssl rand -hex 24; }
 su=$(secret) mig=$(secret) run=$(secret) tune=$(secret) key=$(openssl rand -hex 32) admin=$(secret)
 
@@ -84,8 +94,8 @@ done) &
 sampler=$!
 
 result=0
-docker run --rm -i --name "$p-driver" --network "$p" -e ADMIN="$admin" -e BACKEND="$backend" \
-	--entrypoint node "$image" - <.github/live-test/driver.js || result=$?
+docker run --rm -i --name "$p-driver" --network "$p" -e ADMIN="$admin" -e BACKEND="$backend" -e PGPASSWORD="$su" \
+	--workdir /app --entrypoint node "$image" - <.github/live-test/driver.js || result=$?
 
 echo "Tuning service listen addresses (hex, /proc/net): $(sort -u "$work/bound" 2>/dev/null | tr '\n' ' ')"
 echo "Sidecar log:"
