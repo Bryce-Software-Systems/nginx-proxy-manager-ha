@@ -68,7 +68,7 @@ test("prevention is recommended only when open-appsec says so, for a current res
 	assert.equal(verdict("Prevent Critical Severity Events", true).apps[0].switch_to_prevent, false);
 	assert.equal(verdict("Keep Learning").apps[0].switch_to_prevent, false);
 	assert.equal(verdict("Keep Learning").totals.requests, 200);
-	assert.equal(verdict("Keep Learning").totals.threat_percent, 1.5);
+	assert.equal(verdict("Keep Learning").totals.threat_percent, null);
 });
 
 test("the tuning service may only write its summaries, and its numbers keep their type", () => {

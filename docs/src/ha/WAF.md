@@ -67,7 +67,8 @@ which are never counted as attacks. All replicas write to the same tables, so th
 
 | Figure | Source |
 | --- | --- |
-| Requests, threat levels, blocked, response classes | The agent's own counters, which it reports every ten minutes |
+| Inspected requests | The agent's own counter, which it reports every ten minutes |
+| Threat percentages, blocked requests, response classes | Unknown: what a live agent reported did not match its traffic |
 | Detections by confidence | The agent's security events |
 | Inspection failures | The attachment's lines in the hosts' error logs |
 | Learning level, recommendation, tuning suggestions | open-appsec's tuning service, over the last 7 days of data |
@@ -122,9 +123,9 @@ Processes inside the same container can still reach it, as they can the agent's 
 
 ### Not tested
 
-The image was built and the tuning service run in it, against PostgreSQL through PgBouncer, with data in the agent's
-formats. It has not been run with a live agent or on a Swarm: after deploying, confirm that the request totals rise
-about ten minutes after traffic starts and that a learning level appears.
+A live agent in one instance, with PostgreSQL through PgBouncer, reported requests and detections and reached a learning
+level. It has not been run on a Swarm or with database TLS: after deploying, confirm that the request totals rise about
+ten minutes after traffic starts and that a learning level appears.
 
 ## Machine learning model
 

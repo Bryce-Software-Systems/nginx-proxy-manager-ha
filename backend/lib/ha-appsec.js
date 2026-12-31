@@ -108,7 +108,6 @@ export async function trafficData(knex, window) {
 	};
 }
 
-const threatLevels = ["info", "low", "medium", "high"];
 const confidenceLevels = ["low", "medium", "high"];
 
 // Figures for a set of counters. null means unknown: nothing reported it, which is not the same as none.
@@ -118,21 +117,14 @@ export function summarise(counters, covered) {
 	const reported = totals.has("requests");
 	const get = (metric) => (reported ? (totals.get(metric) ?? 0) : null);
 	const collected = (metric) => (covered || totals.has(metric) ? (totals.get(metric) ?? 0) : null);
-	const requests = get("requests");
-	const threats = reported ? Object.fromEntries(threatLevels.map((level) => [level, get(`threat_${level}`)])) : null;
-	const detected = threats ? threats.low + threats.medium + threats.high : 0;
 	return {
-		requests,
-		threats,
-		threat_percent: requests ? Math.round((detected / requests) * 10000) / 100 : null,
-		blocked: get("blocked"),
-		responses: totals.has("response_2xx")
-			? {
-					ok: totals.get("response_2xx"),
-					client_error: totals.get("response_4xx") ?? 0,
-					server_error: totals.get("response_5xx") ?? 0,
-				}
-			: null,
+		requests: get("requests"),
+		// The agent also reports blocked, threat level and response class counters, but a live agent's values did not
+		// match its traffic (every request "blocked" in detect mode, no threats despite detections), so they are not shown
+		threats: null,
+		threat_percent: null,
+		blocked: null,
+		responses: null,
 		confidence: covered
 			? Object.fromEntries(confidenceLevels.map((level) => [level, totals.get(`confidence_${level}`) ?? 0]))
 			: null,
