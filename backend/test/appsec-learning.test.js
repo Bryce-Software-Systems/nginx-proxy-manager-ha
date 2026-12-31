@@ -80,7 +80,12 @@ test("the tuning service may only write its summaries, and its numbers keep thei
 	);
 	assert.match(config, /port: 25000\n/);
 	assert.match(config, /minRatio: 10\.0\n/);
-	assert.equal(tuningDatabase({}, "npm"), null);
-	assert.throws(() => tuningDatabase({ NPM_APPSEC_TUNING_DB: "npm" }, "npm"));
+	const main = { name: "npm", user: "npm_runtime" };
+	const env = { NPM_APPSEC_TUNING_DB: "npm_appsec", NPM_APPSEC_TUNING_PASSWORD: "p" };
+	assert.equal(tuningDatabase({}, main), null);
+	assert.equal(tuningDatabase(env, main).user, "npm_tuning");
+	assert.throws(() => tuningDatabase({ ...env, NPM_APPSEC_TUNING_DB: "npm" }, main));
+	assert.throws(() => tuningDatabase({ ...env, NPM_APPSEC_TUNING_USER: "npm_runtime" }, main));
+	assert.throws(() => tuningDatabase({ NPM_APPSEC_TUNING_DB: "npm_appsec" }, main));
 	assert.deepEqual(readSuggestions({ tuningEvents: [{ decision: "undecided", eventTitle: "" }] }), []);
 });

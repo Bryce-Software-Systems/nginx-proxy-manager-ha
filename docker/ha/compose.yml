@@ -21,8 +21,6 @@ services:
       <<: *database
       NODE_ENV: production
       NPM_APPSEC: "true"
-      # A second PostgreSQL database for open-appsec learning levels and recommendations. Empty: shown as unknown.
-      NPM_APPSEC_TUNING_DB: "${NPM_APPSEC_TUNING_DB:-}"
       NPM_NODE_NAME: "${NPM_NODE_NAME:?Set a unique name for this host}"
       # Forwarding headers are believed only from these proxies, comma separated CIDRs (or "cdn"). Empty: none.
       NPM_TRUSTED_PROXIES: "${NPM_TRUSTED_PROXIES:-}"

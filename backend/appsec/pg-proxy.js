@@ -36,7 +36,10 @@ export function createProxy(connection, token) {
 			client = new pg.Client(connection);
 			client.on("error", close);
 			await client.connect();
-			await client.query("SET datestyle = 'ISO, MDY'; SET timezone = 'UTC'");
+			// The service only reads
+			await client.query(
+				"SET datestyle = 'ISO, MDY'; SET timezone = 'UTC'; SET default_transaction_read_only = on",
+			);
 			const upstream = client.connection.stream;
 			// From here on the bytes pass unchanged
 			upstream.removeAllListeners("data");

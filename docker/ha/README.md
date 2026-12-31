@@ -31,7 +31,7 @@ Stack environment variables:
 | `NPM_HTTPS_PORT` | no (443) | Published HTTPS port |
 | `NPM_ADMIN_PUBLISHED_PORT` | no (81) | Published management port |
 | `LE_STAGING` | no | `1` issues from the Let's Encrypt staging CA |
-| `NPM_APPSEC_TUNING_DB` | no | Second database for [learning levels](../../docs/src/ha/WAF.md#learning-statistics-and-readiness) |
+| `NPM_APPSEC_TUNING_DB` | no | Set by `stack.tuning.yml`: second database for [learning levels](../../docs/src/ha/WAF.md#learning-statistics-and-readiness) |
 
 The database name is `npm`, the port is 6432 and the roles are `npm_migrator` and `npm_runtime`.
 
@@ -172,7 +172,7 @@ roll back to the old image: it cannot start on schema 5. Going back means restor
 
 **Database schema 6 (learning statistics)** is additive: coming from schema 5, instances of the previous release keep
 working while the tasks are replaced. The [learning levels](../../docs/src/ha/WAF.md#learning-statistics-and-readiness)
-need one more database and `NPM_APPSEC_TUNING_DB`; `upgrade.sh` changes only the image, so set that on the stack.
+need one more database, role and secret and the `stack.tuning.yml` overlay; `upgrade.sh` changes only the image.
 
 **Later releases** can upgrade without this window when their migrations are additive: schema 5 and later accept a newer
 schema that raises `schema_version` and `maximum_reader` and leaves `minimum_reader` at a value they satisfy. A migration

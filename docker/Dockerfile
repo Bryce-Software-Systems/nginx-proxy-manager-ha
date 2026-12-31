@@ -21,6 +21,9 @@ COPY docker/openappsec/attachment-fail-closed.patch /tmp/fail-closed.patch
 RUN --mount=type=secret,id=build_ca \
 	if [ -s /run/secrets/build_ca ]; then export CURL_CA_BUNDLE=/run/secrets/build_ca; fi; \
 	bash /tmp/build-module.sh
+# Keeps the tuning service's unauthenticated API on loopback
+COPY docker/openappsec/loopback-only.c /tmp/loopback-only.c
+RUN gcc -O2 -Wall -Wextra -Werror -D_GNU_SOURCE -o /out/loopback-only /tmp/loopback-only.c
 
 FROM $BASE_IMAGE
 
@@ -62,6 +65,7 @@ COPY docker/rootfs /
 
 COPY --from=appsec-module /out/modules/ /usr/lib/nginx/modules/
 COPY --from=appsec-module /out/lib/ /usr/lib/
+COPY --from=appsec-module /out/loopback-only /usr/local/bin/loopback-only
 
 # The agent is built for musl. Its loader and libraries live in their own directory, away from the Debian ones.
 COPY --from=appsec-agent /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1

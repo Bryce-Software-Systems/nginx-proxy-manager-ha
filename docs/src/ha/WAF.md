@@ -84,11 +84,21 @@ parameter *values* do not appear, because values are not stored.
 
 Without this, traffic statistics still work and learning levels and recommendations are Unknown.
 
-1. On the database writer, create a second database owned by the runtime role:
-   `CREATE DATABASE npm_appsec OWNER npm_runtime;`
-2. If PgBouncer is in front of it, add the database there with `pool_mode=session`.
-3. Set `NPM_APPSEC_TUNING_DB=npm_appsec` on the stack and redeploy. It uses the same host, role, password and TLS
-   settings as the main database.
+1. On the database writer, give it a role and a database of its own:
+
+   ```sql
+   CREATE ROLE npm_tuning LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '...';
+   CREATE DATABASE npm_appsec OWNER npm_tuning;
+   REVOKE CONNECT ON DATABASE npm_appsec FROM PUBLIC;
+   ```
+
+   Make sure `npm_tuning` cannot connect to the main database (`REVOKE CONNECT ON DATABASE npm FROM PUBLIC;` and grant
+   it to the roles that need it).
+2. If PgBouncer is in front of it, add the database there with `pool_mode=session`, and the role to its user list.
+3. Create the Swarm secret `npm_tuning_password` and redeploy with the overlay:
+   `docker stack deploy -c docker/ha/stack.yml -c docker/ha/stack.tuning.yml npm` (Compose: `compose.tuning.yml`).
+   It uses the same host and TLS settings as the main database. `NPM_APPSEC_TUNING_DB` and `NPM_APPSEC_TUNING_USER`
+   override the names above. A role that is a superuser or can create roles or databases is refused.
 
 Include it in backups if you want to keep the history. It holds, unencrypted, what learning is computed from: times,
 domains, URL paths without query strings, parameter names, source addresses, attack types and counts. No parameter
@@ -96,22 +106,25 @@ values, headers, cookies or bodies. Data older than 35 days is deleted.
 
 ### How the tuning service is contained
 
-The service (`smartsync-tuning`, the official image's binary) is part of this image. Its API has no authentication,
-listens on every interface and returns its own configuration, database password included. Therefore:
+The service (`smartsync-tuning`, the official image's binary) is part of this image. Its API has no authentication and
+returns its own configuration, and it always listens on every interface. Therefore:
 
-- it runs only while one replica computes, at most once every ten minutes, on a random port;
-- it gets a one-time token instead of the database password, valid only on a loopback relay that exists for that run;
-- it can write only its per-application summaries to learning storage, so its API cannot change what the agent learnt.
+- it is started through `loopback-only`, which rewrites each address it listens on to loopback before the kernel sees
+  it, so no other container or network client can reach it. If the container may not trace its own child (`ptrace`,
+  allowed by Docker's default profile), the service does not start and learning levels stay Unknown;
+- it runs only while one replica computes, at most once every ten minutes;
+- it gets a one-time token instead of the database password, valid only on a loopback relay that exists for that run,
+  whose sessions are read-only;
+- the database role owns only the tuning database;
+- it can write only its per-application summaries to learning storage.
 
-**What remains:** during those seconds, something on the same container network could find the port, read the learning
-statistics, or add rows to the tuning database and so distort a level or recommendation. Keep untrusted containers off
-the proxy's networks, or leave the tuning database unset, and check a recommendation against the events before you act.
+Processes inside the same container can still reach it, as they can the agent's other services.
 
 ### Not tested
 
-The tuning service was run against PostgreSQL with data in the agent's formats. It was not run in a built image, with a
-live agent, through PgBouncer, or on a Swarm. After deploying, confirm that the request totals rise about ten minutes
-after traffic starts and that a learning level appears.
+The image was built and the tuning service run in it, against PostgreSQL through PgBouncer, with data in the agent's
+formats. It has not been run with a live agent or on a Swarm: after deploying, confirm that the request totals rise
+about ten minutes after traffic starts and that a learning level appears.
 
 ## Machine learning model
 

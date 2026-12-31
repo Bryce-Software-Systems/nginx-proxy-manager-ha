@@ -1,25 +1,34 @@
 // Runs the official open-appsec tuning service, which alone computes learning levels, recommendations and tuning
-// suggestions. It has no authentication and listens on every interface, so it only runs while it is being asked, gets
+// suggestions. It has no authentication, so its API is kept on loopback, and it only runs while it is being asked, gets
 // no database password and can change nothing in learning storage but its own summaries.
 import { spawn } from "node:child_process";
 import { randomBytes, randomInt } from "node:crypto";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
+import { secret } from "../lib/ha.js";
 import { createProxy } from "./pg-proxy.js";
 import { createStore } from "./store.js";
 
 const install = "/smartsync-tuning";
+const launcher = "/usr/local/bin/loopback-only";
 const workDirectory = "/run/npm-appsec/tuning";
 const nobody = 65534;
 
+// The tuning database has a role of its own, which owns that database and has nothing to do with the application's
 export function tuningDatabase(env, main) {
-	const name = env.NPM_APPSEC_TUNING_DB;
-	if (!name) return null;
-	if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(name) || name === main)
+	const database = env.NPM_APPSEC_TUNING_DB;
+	if (!database) return null;
+	if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(database) || database === main.name)
 		throw new Error("NPM_APPSEC_TUNING_DB must name a database of its own");
-	return name;
+	const user = env.NPM_APPSEC_TUNING_USER || "npm_tuning";
+	if (user === main.user) throw new Error("NPM_APPSEC_TUNING_USER must not be the application's database role");
+	const password = secret(env, "NPM_APPSEC_TUNING_PASSWORD");
+	if (!password) throw new Error("NPM_APPSEC_TUNING_DB requires NPM_APPSEC_TUNING_PASSWORD");
+	return { database, user, password };
 }
+
+export const summaryOnly = (key) => /^svc\/[0-9a-f]+\/attributes\.data$/.test(key);
 
 // Edited as text: rewriting the YAML would turn numbers such as 10.0 into integers, which the service crashes on
 export function serviceConfig(text, port) {
@@ -32,8 +41,6 @@ export function serviceConfig(text, port) {
 	out = set(out, "log", "level", "error");
 	return set(out, "policy", "path", JSON.stringify(`${workDirectory}/local_policy.yaml`));
 }
-
-export const summaryOnly = (key) => /^svc\/[0-9a-f]+\/attributes\.data$/.test(key);
 
 // The fields shown, with nothing assumed for those the service leaves out
 export function readStatistics(value) {
@@ -84,25 +91,36 @@ const listen = (server) =>
 	});
 
 export function createTuning({ env, options, log, storageQuery }) {
-	let database = null;
+	let own = null;
 	try {
-		database = tuningDatabase(env, options.name);
+		own = tuningDatabase(env, options);
 	} catch (err) {
 		log(err.message);
 	}
-	if (!database) return { enabled: false };
+	if (!own) return { enabled: false };
 	const connection = {
 		host: options.host,
 		port: options.port,
-		user: options.user,
-		password: options.password,
-		database,
+		...own,
 		ssl: options.ssl,
 		connectionTimeoutMillis: options.connectionTimeoutMillis,
 	};
 	const pool = new pg.Pool({ ...connection, max: 2, query_timeout: 30000 });
 	pool.on("error", (err) => log(`Tuning database connection lost (${err.code || err.name})`));
-	const query = (text, values) => pool.query(text, values);
+	let restricted = false;
+	const query = async (text, values) => {
+		if (!restricted) {
+			const {
+				rows: [role],
+			} = await pool.query(
+				`SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls AS elevated
+				FROM pg_roles WHERE rolname = current_user`,
+			);
+			if (role.elevated) throw new Error("The tuning database role must not be an elevated role");
+			restricted = true;
+		}
+		return pool.query(text, values);
+	};
 
 	// The working directory is rebuilt for every run. Root owns it; the service only reads it.
 	function prepare(port, policy) {
@@ -130,7 +148,7 @@ export function createTuning({ env, options, log, storageQuery }) {
 		const [proxyPort, storePort] = await Promise.all([listen(proxy), listen(store)]);
 		const port = randomInt(20000, 30000);
 		prepare(port, policy);
-		const child = spawn(`${install}/app`, [], {
+		const child = spawn(launcher, [`${install}/app`], {
 			cwd: workDirectory,
 			// Its output names the database connection, so none of it is kept
 			stdio: "ignore",
